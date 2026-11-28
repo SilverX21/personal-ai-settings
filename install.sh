@@ -19,7 +19,9 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
-usage() { sed -n '2,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+# Prints the header from line 2 through the `--apply` usage line, so editing the
+# header text does not break --help.
+usage() { sed -n '2,/^#   \.\/install\.sh --apply/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 APPLY=0
 case "$#:${1:-}" in

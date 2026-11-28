@@ -11,6 +11,10 @@ import os
 import stat
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
+
+PathKind = Literal["missing", "symlink", "reparse", "dir", "file", "other", "unreadable"]
+Verdict = Literal["identical", "line-endings-only", "divergent", "incomplete"]
 
 # Finder/Python noise that says nothing about a component's content.
 IGNORED_NAMES = frozenset({".DS_Store", "__pycache__"})
@@ -21,7 +25,7 @@ _REPARSE_FLAG = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 
 @dataclass(frozen=True)
 class PathInfo:
-    kind: str  # missing | symlink | reparse | dir | file | other | unreadable
+    kind: PathKind
     link_target: str | None = None
     resolved: Path | None = None
     target_exists: bool | None = None
@@ -134,7 +138,7 @@ def tree_signature(root: Path, limit: int = MAX_TREE_ENTRIES) -> TreeSignature:
 
 @dataclass(frozen=True)
 class Comparison:
-    verdict: str  # identical | line-endings-only | divergent | incomplete
+    verdict: Verdict
     changed: tuple[str, ...] = ()
     only_source: tuple[str, ...] = ()
     only_installed: tuple[str, ...] = ()
@@ -164,6 +168,7 @@ def compare_signatures(source: dict[str, tuple], installed: dict[str, tuple],
     only_source = tuple(sorted(source.keys() - installed.keys()))
     only_installed = tuple(sorted(installed.keys() - source.keys()))
     unreadable = any(sig[0] == "unreadable" for sig in (*source.values(), *installed.values()))
+    verdict: Verdict
     if truncated or unreadable:
         verdict = "incomplete"
     elif changed or only_source or only_installed:

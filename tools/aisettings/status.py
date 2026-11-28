@@ -12,8 +12,9 @@ from pathlib import Path
 
 from . import fsinspect as fs
 from .config import Paths, state_dir_problem
-from .registries import (read_desired_third_party, read_installed_plugins, read_json_object,
-                         read_known_marketplaces, read_settings_view, read_skill_lock)
+from .registries import (JsonDoc, SettingsView, SkillLock, read_desired_third_party,
+                         read_installed_plugins, read_json_object, read_known_marketplaces,
+                         read_settings_view, read_skill_lock)
 
 ATTENTION, INFO = "attention", "info"
 SAMPLE = 5
@@ -40,6 +41,33 @@ class StatusReport:
     @property
     def attention(self) -> int:
         return sum(f.severity == ATTENTION for f in self.findings)
+
+
+@dataclass(frozen=True)
+class Observed:
+    """Native registries and live settings, each read once per status run."""
+    lock: SkillLock
+    plugins_doc: JsonDoc
+    plugins: set[str]
+    marketplaces_doc: JsonDoc
+    marketplaces: set[str]
+    settings: SettingsView
+
+
+def read_observed(paths: Paths) -> Observed:
+    plugins_doc, plugins = read_installed_plugins(paths.plugins_registry)
+    markets_doc, markets = read_known_marketplaces(paths.marketplaces_registry)
+    return Observed(read_skill_lock(paths.native_lock), plugins_doc, plugins, markets_doc, markets,
+                    read_settings_view(paths.live_settings))
+
+
+@dataclass(frozen=True)
+class Install:
+    """One repository component and where it would be installed."""
+    name: str
+    source: Path
+    target: Path
+    is_dir: bool
 
 
 # --- repository components ----------------------------------------------------
@@ -74,8 +102,8 @@ def _describe_comparison(cmp: fs.Comparison) -> str:
     return "; ".join(parts)
 
 
-def _check_install(report: StatusReport, section: str, name: str, source: Path, target: Path,
-                   expect_dir: bool, native_names: set[str]) -> None:
+def _check_install(report: StatusReport, section: str, item: Install, native_names: set[str]) -> None:
+    name, source, target, expect_dir = item.name, item.source, item.target, item.is_dir
     info = fs.inspect_path(target)
     ownership = "ownership unknown"
     if info.kind == "missing":
@@ -136,16 +164,16 @@ def _first_party(report: StatusReport, native_names: set[str]) -> None:
     p = report.paths
     skills = repo_skills(p.repo)
     for name in skills:
-        _check_install(report, "First-party skills", name, p.repo / "skills" / name,
-                       p.claude_skills / name, True, native_names)
+        _check_install(report, "First-party skills",
+                       Install(name, p.repo / "skills" / name, p.claude_skills / name, True), native_names)
         if fs.inspect_path(p.native_skills / name).kind != "missing":
             report.add(ATTENTION, "Name collisions", name, f"same name exists in {p.native_skills}")
         if fs.inspect_path(p.repo / "skills" / name / ".claude-plugin" / "plugin.json").kind == "file":
             report.add(INFO, "First-party skills", name, f"has a plugin manifest; loads as {name}@skills-dir")
     agents = repo_agents(p.repo)
     for name in agents:
-        _check_install(report, "First-party agents", name, p.repo / "agents" / name,
-                       p.claude_agents / name, False, set())
+        _check_install(report, "First-party agents",
+                       Install(name, p.repo / "agents" / name, p.claude_agents / name, False), set())
     installed_skills, err = fs.list_dir(p.claude_skills)
     if err:
         report.add(ATTENTION, "Installed entries", str(p.claude_skills), err)
@@ -187,8 +215,9 @@ def _other_entries(report: StatusReport, installed_skills: list[str], installed_
                    f"{len(other_agents)}: {_sample(other_agents)}")
 
 
-def _third_party(report: StatusReport, lock) -> None:
+def _third_party(report: StatusReport, obs: Observed) -> None:
     p = report.paths
+    lock = obs.lock
     section = "Third-party (desired vs observed)"
     desired = read_desired_third_party(p.repo / "third-party" / "manifest.json")
     if not desired.doc.ok:
@@ -215,22 +244,22 @@ def _third_party(report: StatusReport, lock) -> None:
         if unlocked:
             report.add(INFO, section, "native folders without a lock entry (ownership unknown)",
                        f"{len(unlocked)}: {_sample(unlocked)}")
-    plugins_doc, installed = read_installed_plugins(p.plugins_registry)
-    if plugins_doc.ok:
+    installed = obs.plugins
+    if obs.plugins_doc.ok:
         not_installed = sorted(set(desired.plugins) - installed)
         not_desired = sorted(installed - set(desired.plugins))
         if not_installed:
             report.add(ATTENTION, section, "plugins desired, not installed", f"{len(not_installed)}: {_sample(not_installed)}")
         if not_desired:
             report.add(ATTENTION, section, "plugins installed, not desired", f"{len(not_desired)}: {_sample(not_desired)}")
-    settings = read_settings_view(p.live_settings)
+    settings = obs.settings
     if settings.doc_status == "ok" and desired.doc.ok:
         changed = sorted(n for n in set(desired.plugins) | set(settings.enabled_plugins)
                          if desired.plugins.get(n, False) != settings.enabled_plugins.get(n, False))
         if changed:
             report.add(ATTENTION, section, "plugin enabled state differs", f"{len(changed)}: {_sample(changed)}")
-    markets_doc, markets = read_known_marketplaces(p.marketplaces_registry)
-    if markets_doc.ok:
+    markets = obs.marketplaces
+    if obs.marketplaces_doc.ok:
         gap = sorted(desired.marketplaces - markets)
         more = sorted(markets - desired.marketplaces)
         if gap:
@@ -250,12 +279,12 @@ def _agent_model(path: Path) -> str | None:
     return match.group(1) if match else None
 
 
-def _models(report: StatusReport) -> None:
+def _models(report: StatusReport, obs: Observed) -> None:
     p = report.paths
     section = "Model configuration"
     repo_doc = read_json_object(p.repo / "config" / "settings.json")
     repo_model = repo_doc.data.get("model") if repo_doc.ok else None
-    live = read_settings_view(p.live_settings)
+    live = obs.settings
     if live.doc_status == "ok" and repo_model and live.model and live.model != repo_model:
         report.add(ATTENTION, section, "default model",
                    f"repo reference {repo_model}, live settings {live.model} (not changed by this tool)")
@@ -273,12 +302,11 @@ def _models(report: StatusReport) -> None:
             report.add(ATTENTION, section, name, f"installed {live_value}, repo {repo_value}")
 
 
-def _registries(report: StatusReport, lock) -> None:
+def _registries(report: StatusReport, obs: Observed) -> None:
     p = report.paths
     section = "Native registries and settings"
-    docs = [("skills CLI lock", lock.doc),
-            ("plugin registry", read_installed_plugins(p.plugins_registry)[0]),
-            ("marketplace registry", read_known_marketplaces(p.marketplaces_registry)[0])]
+    docs = [("skills CLI lock", obs.lock.doc), ("plugin registry", obs.plugins_doc),
+            ("marketplace registry", obs.marketplaces_doc)]
     for label, doc in docs:
         if doc.ok:
             report.add(INFO, section, label, f"readable ({doc.path})")
@@ -286,7 +314,7 @@ def _registries(report: StatusReport, lock) -> None:
             report.add(INFO, section, label, f"not present ({doc.path})")
         else:
             report.add(ATTENTION, section, label, f"{doc.status}: {doc.error} ({doc.path})")
-    live = read_settings_view(p.live_settings)
+    live = obs.settings
     if live.doc_status not in ("ok", "missing"):
         report.add(ATTENTION, section, "live settings", f"{live.doc_status}: {live.error}")
     problem = state_dir_problem(p)
@@ -296,11 +324,11 @@ def _registries(report: StatusReport, lock) -> None:
 
 def build_status(paths: Paths) -> StatusReport:
     report = StatusReport(paths)
-    lock = read_skill_lock(paths.native_lock)
-    _first_party(report, set(lock.skills))
-    _third_party(report, lock)
-    _models(report)
-    _registries(report, lock)
+    obs = read_observed(paths)
+    _first_party(report, set(obs.lock.skills))
+    _third_party(report, obs)
+    _models(report, obs)
+    _registries(report, obs)
     return report
 
 

@@ -11,14 +11,19 @@ Exit codes:
 
 import sys
 
-# Checked before importing anything that needs a newer interpreter, so an old Python
-# gets a clear message instead of a syntax error.
-if sys.version_info < (3, 11):
-    sys.stderr.write("tools/manage.py needs Python 3.11 or newer (found %d.%d).\n" % sys.version_info[:2])
-    sys.exit(2)
-
-# Read-only commands must not leave bytecode caches next to the tooling.
+# Read-only commands must not leave bytecode caches next to the tooling. Set before
+# the first local import.
 sys.dont_write_bytecode = True
+
+# aisettings/__init__.py holds only the constant, so importing it is safe on any
+# Python 3. The version check runs before anything that needs a newer interpreter,
+# so an old Python gets a clear message instead of a syntax error.
+from aisettings import MIN_PYTHON  # noqa: E402
+
+if sys.version_info < MIN_PYTHON:
+    sys.stderr.write("tools/manage.py needs Python %d.%d or newer (found %d.%d).\n"
+                     % (*MIN_PYTHON, *sys.version_info[:2]))
+    sys.exit(2)
 
 import argparse  # noqa: E402
 import re  # noqa: E402

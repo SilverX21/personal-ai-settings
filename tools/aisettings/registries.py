@@ -9,16 +9,18 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 from .fsinspect import inspect_path
 
 MAX_JSON_BYTES = 16 * 1024 * 1024
+DocStatus = Literal["ok", "missing", "unreadable", "malformed", "unexpected-shape", "not-a-file"]
 
 
 @dataclass
 class JsonDoc:
     path: Path
-    status: str  # ok | missing | unreadable | malformed | unexpected-shape | not-a-file
+    status: DocStatus
     data: dict = field(default_factory=dict)
     error: str | None = None
 
@@ -88,7 +90,7 @@ def read_known_marketplaces(path: Path) -> tuple[JsonDoc, set[str]]:
 @dataclass
 class SettingsView:
     """Only the keys status needs. Other settings (env, permissions, ...) are never kept."""
-    doc_status: str
+    doc_status: DocStatus
     error: str | None
     model: str | None
     enabled_plugins: dict[str, bool]
