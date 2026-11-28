@@ -18,6 +18,8 @@ class Paths:
     claude: Path
     agents: Path
     state: Path
+    # (variable, value) pairs that were set but ignored because they were relative.
+    ignored_env: tuple[tuple[str, str], ...] = ()
 
     @property
     def claude_skills(self) -> Path:
@@ -81,8 +83,22 @@ def resolve_paths(repo: str | None = None, claude: str | None = None, agents: st
     agents_path = Path(agents) if agents else home / ".agents"
     state_path = Path(state) if state else (_absolute_env(environ, STATE_DIR_ENV)
                                             or default_state_dir(platform, environ, home))
+    # An explicit option replaces the variable, so the variable was not ignored.
+    ignored = tuple((name, environ[name]) for name, explicit in ((CLAUDE_DIR_ENV, claude), (STATE_DIR_ENV, state))
+                    if not explicit and environ.get(name) and _absolute_env(environ, name) is None)
     return Paths(repo=repo_path.absolute(), claude=claude_path.absolute(),
-                 agents=agents_path.absolute(), state=state_path.absolute())
+                 agents=agents_path.absolute(), state=state_path.absolute(), ignored_env=ignored)
+
+
+def ignored_env_messages(paths: Paths) -> list[tuple[str, str]]:
+    """(variable, actionable message) for each relative value that was ignored."""
+    used = {CLAUDE_DIR_ENV: paths.claude, STATE_DIR_ENV: paths.state}
+    messages = []
+    for name, value in paths.ignored_env:
+        shown = value if len(value) <= 80 else value[:77] + "..."
+        messages.append((name, f"relative value {shown!r} ignored; using {used[name]}. "
+                               f"Set an absolute path or unset {name}"))
+    return messages
 
 
 def state_dir_problem(paths: Paths) -> str | None:

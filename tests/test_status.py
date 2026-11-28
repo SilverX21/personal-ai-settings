@@ -181,14 +181,14 @@ class RegistryAndThirdPartyTest(StatusTestCase):
 
     def test_desired_versus_observed_third_party_state(self) -> None:
         self.write_json(self.repo / "third-party" / "manifest.json", {
-            "skills": [{"name": "kept", "pinnedFolderHash": "aaa"},
-                       {"name": "moved", "pinnedFolderHash": "bbb"},
-                       {"name": "gone", "pinnedFolderHash": "ccc"}],
+            "skills": [{"name": "kept", "pinnedFolderHash": "a" * 40},
+                       {"name": "moved", "pinnedFolderHash": "b" * 40},
+                       {"name": "gone", "pinnedFolderHash": "c" * 40}],
             "plugins": {"p1@m": True, "p2@m": False},
             "marketplaces": {"m": "org/m"},
         })
         self.write_json(self.agents / ".skill-lock.json", {"version": 3, "skills": {
-            "kept": {"skillFolderHash": "aaa"}, "moved": {"skillFolderHash": "zzz"}, "new": {}}})
+            "kept": {"skillFolderHash": "a" * 40}, "moved": {"skillFolderHash": "f" * 40}, "new": {}}})
         self.write(self.agents / "skills" / "kept" / "SKILL.md")
         self.write(self.agents / "skills" / "moved" / "SKILL.md")
         self.write(self.agents / "skills" / "loose" / "SKILL.md")
@@ -206,11 +206,50 @@ class RegistryAndThirdPartyTest(StatusTestCase):
         self.assertIn("loose", self.one(report, section, "native folders without a lock entry (ownership unknown)").message)
         self.assertIn("p2@m", self.one(report, section, "plugins desired, not installed").message)
         self.assertIn("p3@x", self.one(report, section, "plugins installed, not desired").message)
-        self.assertIn("p3@x", self.one(report, section, "plugin enabled state differs").message)
+        self.assertIn("p3@x", self.one(report, section, "plugins set in live settings, not desired").message)
+        self.assertIn("p2@m", self.one(report, section, "plugins unspecified in live settings").message)
         self.assertIn("x", self.one(report, section, "marketplaces known, not desired").message)
+        matched = self.one(report, section, "skills at the pinned revision")
+        self.assertEqual(matched.severity, status.INFO)
+        self.assertIn("installed files not verified", matched.message)
         rendered = status.render(report)
         self.assertNotIn("do-not-print", rendered)
         self.assertNotIn("SECRET_TOKEN", rendered)
+
+    def third_party(self, pins: dict, lock_entries: dict, lock_version=3) -> status.StatusReport:
+        self.write_json(self.repo / "third-party" / "manifest.json", {
+            "skills": [{"name": n, "pinnedFolderHash": p} for n, p in pins.items()],
+            "plugins": {}, "marketplaces": {}})
+        self.write_json(self.agents / ".skill-lock.json", {"version": lock_version, "skills": lock_entries})
+        for name in lock_entries:
+            self.write(self.agents / "skills" / name / "SKILL.md")
+        return self.report()
+
+    def test_hash_mismatch_is_drift_only_when_formats_are_comparable(self) -> None:
+        section = "Third-party (desired vs observed)"
+        report = self.third_party({"tree": "a" * 40, "mixed": "a" * 40, "odd": "zzz", "nopin": None,
+                                   "nohash": "a" * 40},
+                                  {"tree": {"skillFolderHash": "b" * 40}, "mixed": {"skillFolderHash": "c" * 64},
+                                   "odd": {"skillFolderHash": "zzz"}, "nopin": {"skillFolderHash": "a" * 40},
+                                   "nohash": {"skillFolderHash": ""}})
+        self.assertEqual(self.one(report, section, "skills at a different revision").message.split(": ")[-1], "tree")
+        unverified = self.one(report, section, "skill hashes not comparable (unverified)").message
+        self.assertIn("mixed", unverified)
+        self.assertIn("odd", unverified)
+        self.assertIn("nohash", self.one(report, section, "skills without a recorded hash").message)
+        self.assertIn("nopin", self.one(report, section, "skills without a pin").message)
+
+    def test_unknown_lock_version_makes_every_hash_unverified(self) -> None:
+        section = "Third-party (desired vs observed)"
+        report = self.third_party({"tree": "a" * 40}, {"tree": {"skillFolderHash": "b" * 40}}, lock_version=4)
+        self.assertEqual(self.find(report, section, "skills at a different revision"), [])
+        self.assertIn("version 4", self.one(report, section, "skill hashes not compared").message)
+
+    def test_malformed_lock_entry_is_not_reported_as_missing(self) -> None:
+        section = "Third-party (desired vs observed)"
+        report = self.third_party({"odd": "a" * 40}, {"odd": "not an object"})
+        self.assertEqual(self.find(report, section, "skills desired, not observed"), [])
+        self.assertIn("odd", self.one(report, section, "lock entries with an unexpected shape").message)
 
     def test_wrongly_typed_manifest_sections_do_not_crash(self) -> None:
         for bad in ({"skills": 5}, {"skills": True}, {"skills": ["x"]}, {"plugins": []}, {"marketplaces": "m"}):
@@ -218,6 +257,43 @@ class RegistryAndThirdPartyTest(StatusTestCase):
                 self.write_json(self.repo / "third-party" / "manifest.json", bad)
                 finding = self.one(self.report(), "Third-party (desired vs observed)", "third-party/manifest.json")
                 self.assertIn("unexpected-shape", finding.message)
+
+    def plugin_report(self, desired: dict, settings) -> status.StatusReport:
+        self.write_json(self.repo / "third-party" / "manifest.json",
+                        {"skills": [], "plugins": desired, "marketplaces": {}})
+        target = self.claude / "settings.json"
+        if os.path.lexists(target):
+            os.unlink(target)
+        if settings == "dangling":
+            self.require_symlinks()
+            self.claude.mkdir(parents=True, exist_ok=True)
+            os.symlink(self.base / "gone.json", target)
+        elif isinstance(settings, str):
+            self.write(target, settings)
+        else:
+            self.write_json(self.claude / "settings.json", settings)
+        return self.report()
+
+    def test_explicit_false_differs_from_unspecified(self) -> None:
+        section = "Third-party (desired vs observed)"
+        report = self.plugin_report({"off@m": False, "on@m": True}, {"enabledPlugins": {"on@m": True}})
+        self.assertIn("off@m", self.one(report, section, "plugins unspecified in live settings").message)
+        self.assertEqual(self.find(report, section, "plugin enabled state differs"), [])
+        report = self.plugin_report({"off@m": False}, {"enabledPlugins": {"off@m": True}})
+        self.assertIn("off@m", self.one(report, section, "plugin enabled state differs").message)
+
+    def test_plugin_values_that_are_not_booleans_are_reported(self) -> None:
+        section = "Third-party (desired vs observed)"
+        report = self.plugin_report({"p@m": True}, {"enabledPlugins": {"p@m": "false"}})
+        self.assertIn("p@m", self.one(report, section, "plugin enabled values not true/false").message)
+        self.assertEqual(self.find(report, section, "plugin enabled state differs"), [])
+
+    def test_unreadable_settings_make_plugin_state_unknown(self) -> None:
+        section = "Third-party (desired vs observed)"
+        for settings in ("{broken", {"enabledPlugins": ["p@m"]}, "dangling"):
+            with self.subTest(settings=settings):
+                report = self.plugin_report({"p@m": True}, settings)
+                self.assertIn("unknown", self.one(report, section, "plugin enabled state").message)
 
 
 class ModelDriftTest(StatusTestCase):
@@ -249,6 +325,13 @@ class ModelDriftTest(StatusTestCase):
             os.chmod(installed, 0o644)
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("not checked", messages[0])
+
+    def test_relative_claude_config_dir_is_flagged(self) -> None:
+        paths = resolve_paths(str(self.repo), None, str(self.agents), str(self.state),
+                              environ={"CLAUDE_CONFIG_DIR": "relative/claude"}, platform="linux", home=self.home)
+        finding = self.one(status.build_status(paths), "Native registries and settings", "CLAUDE_CONFIG_DIR")
+        self.assertEqual(finding.severity, status.ATTENTION)
+        self.assertIn(str(self.home / ".claude"), finding.message)
 
     def test_state_directory_inside_provider_directory(self) -> None:
         paths = resolve_paths(str(self.repo), str(self.claude), str(self.agents), str(self.claude / "state"),

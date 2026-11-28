@@ -130,6 +130,30 @@ class ConfigTest(unittest.TestCase):
         paths = resolve_paths(repo="/r", claude="/arg/claude", environ=env, platform="linux", home=self.home)
         self.assertEqual(paths.claude, Path("/arg/claude").absolute())
 
+    def test_relative_environment_values_are_recorded_as_ignored(self) -> None:
+        env = {"CLAUDE_CONFIG_DIR": "rel/claude", "PERSONAL_AI_SETTINGS_STATE_DIR": "rel/state"}
+        paths = resolve_paths(repo="/r", environ=env, platform="linux", home=self.home)
+        self.assertEqual(paths.claude, (self.home / ".claude").absolute())
+        self.assertEqual([name for name, _ in paths.ignored_env],
+                         ["CLAUDE_CONFIG_DIR", "PERSONAL_AI_SETTINGS_STATE_DIR"])
+        # An explicit option replaces the variable, so nothing was ignored.
+        paths = resolve_paths(repo="/r", claude="/arg", state="/s", environ=env, platform="linux", home=self.home)
+        self.assertEqual(paths.ignored_env, ())
+
+
+class DoctorConfigTest(TempTreeCase):
+    def test_relative_claude_config_dir_gets_an_actionable_warning(self) -> None:
+        self.make_skill("alpha")
+        paths = resolve_paths(str(self.repo), None, str(self.agents), str(self.state),
+                              environ={"CLAUDE_CONFIG_DIR": "relative/claude"}, platform="linux", home=self.home)
+        report = doctor.run_doctor(paths, which=which_from({}), platform="linux")
+        check = next(c for c in report.checks if c.name == "CLAUDE_CONFIG_DIR")
+        self.assertEqual(check.status, doctor.WARN)
+        self.assertIn("relative", check.detail)
+        self.assertIn("ignored", check.detail)
+        self.assertIn(str(self.home / ".claude"), check.detail)
+        self.assertIn("absolute path", check.detail)
+
 
 if __name__ == "__main__":
     unittest.main()

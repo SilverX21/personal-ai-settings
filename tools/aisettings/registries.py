@@ -7,6 +7,7 @@ as evidence of what a manager believes, not as proof that files are intact.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -15,6 +16,13 @@ from . import fsinspect
 
 MAX_JSON_BYTES = 16 * 1024 * 1024
 DocStatus = Literal["ok", "missing", "unreadable", "malformed", "unexpected-shape", "not-a-file"]
+# Lock format whose skillFolderHash semantics were checked against skills CLI 1.9.0.
+KNOWN_LOCK_VERSION = 3
+HashKind = Literal["missing", "invalid", "unrecognized", "git-tree", "content-sha256"]
+HashComparison = Literal["same", "different", "not-comparable", "no-pin", "not-recorded"]
+PluginsStatus = Literal["ok", "absent", "invalid", "unknown"]
+_GIT_TREE_RE = re.compile(r"[0-9a-fA-F]{40}")
+_SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
 
 
 @dataclass
@@ -70,15 +78,59 @@ def _dict_field(doc: JsonDoc, key: str) -> JsonDoc:
     return doc
 
 
+def folder_hash_kind(value: object) -> HashKind:
+    """Classify a skills CLI folder hash by format.
+
+    skills CLI 1.9.0 (dist/_chunks/remove.mjs) stores either the git tree SHA-1 of the
+    skill folder upstream (40 hex) or its own SHA-256 over paths and LF-normalized file
+    contents (64 hex). Both describe the upstream folder when the lock was written,
+    never the files on disk.
+    """
+    if value is None or value == "":
+        return "missing"
+    if not isinstance(value, str):
+        return "invalid"
+    if _GIT_TREE_RE.fullmatch(value):
+        return "git-tree"
+    if _SHA256_RE.fullmatch(value):
+        return "content-sha256"
+    return "unrecognized"
+
+
+def compare_folder_hashes(pin: object, observed: object) -> HashComparison:
+    """Values are comparable only when both have the same recognized format."""
+    pin_kind, observed_kind = folder_hash_kind(pin), folder_hash_kind(observed)
+    if pin_kind == "missing":
+        return "no-pin"
+    if observed_kind in ("missing", "invalid"):
+        return "not-recorded"
+    if pin_kind != observed_kind or pin_kind in ("invalid", "unrecognized"):
+        return "not-comparable"
+    return "same" if str(pin).lower() == str(observed).lower() else "different"
+
+
 @dataclass
 class SkillLock:
     doc: JsonDoc
+
+    @property
+    def names(self) -> set[str]:
+        """Every entry name, including entries whose value has the wrong type."""
+        return set(self.doc.data["skills"]) if self.doc.ok else set()
 
     @property
     def skills(self) -> dict[str, dict]:
         if not self.doc.ok:
             return {}
         return {k: v for k, v in self.doc.data["skills"].items() if isinstance(v, dict)}
+
+    @property
+    def malformed(self) -> list[str]:
+        return sorted(self.names - set(self.skills))
+
+    @property
+    def version(self) -> object:
+        return self.doc.data.get("version") if self.doc.ok else None
 
 
 def read_skill_lock(path: Path) -> SkillLock:
@@ -95,29 +147,54 @@ def read_known_marketplaces(path: Path) -> tuple[JsonDoc, set[str]]:
     return doc, set(doc.data) if doc.ok else set()
 
 
+def _plugin_values(raw: dict) -> tuple[dict[str, bool], tuple[str, ...]]:
+    """Explicit true/false values, and the names whose value is anything else.
+
+    Never coerce: bool("false") is True.
+    """
+    values = {k: v for k, v in raw.items() if isinstance(v, bool)}
+    return values, tuple(sorted(k for k in raw if k not in values))
+
+
 @dataclass
 class SettingsView:
-    """Only the keys status needs. Other settings (env, permissions, ...) are never kept."""
+    """Only the keys status needs. Other settings (env, permissions, ...) are never kept.
+
+    plugins_status: ok (an object) · absent (no file or no key, so nothing is specified)
+    · invalid (not an object) · unknown (the file could not be read or parsed).
+    """
     doc_status: DocStatus
     error: str | None
     model: str | None
+    plugins_status: PluginsStatus
     enabled_plugins: dict[str, bool]
+    invalid_plugins: tuple[str, ...] = ()
 
 
 def read_settings_view(path: Path) -> SettingsView:
     doc = read_json_object(path)
-    model = doc.data.get("model") if doc.ok else None
-    plugins = doc.data.get("enabledPlugins") if doc.ok else None
-    enabled = {k: bool(v) for k, v in plugins.items()} if isinstance(plugins, dict) else {}
-    return SettingsView(doc.status, doc.error, model if isinstance(model, str) else None, enabled)
+    if not doc.ok:
+        # A dangling link is "missing" with an error: something is configured but unreadable.
+        state: PluginsStatus = "absent" if doc.status == "missing" and not doc.error else "unknown"
+        return SettingsView(doc.status, doc.error, None, state, {})
+    model = doc.data.get("model")
+    model = model if isinstance(model, str) else None
+    if "enabledPlugins" not in doc.data:
+        return SettingsView(doc.status, doc.error, model, "absent", {})
+    plugins = doc.data["enabledPlugins"]
+    if not isinstance(plugins, dict):
+        return SettingsView(doc.status, doc.error, model, "invalid", {})
+    values, invalid = _plugin_values(plugins)
+    return SettingsView(doc.status, doc.error, model, "ok", values, invalid)
 
 
 @dataclass
 class DesiredThirdParty:
     doc: JsonDoc
-    skills: dict[str, str | None]  # name -> pinned folder hash
+    skills: dict[str, object]  # name -> pinned folder hash, as written (see folder_hash_kind)
     plugins: dict[str, bool]
     marketplaces: set[str]
+    invalid_plugins: tuple[str, ...] = ()
 
 
 def _desired_shape_error(data: dict) -> str | None:
@@ -139,9 +216,6 @@ def read_desired_third_party(path: Path) -> DesiredThirdParty:
         doc = JsonDoc(doc.path, "unexpected-shape", error=problem)
     if not doc.ok:
         return DesiredThirdParty(doc, {}, {}, set())
-    skills: dict[str, str | None] = {}
-    for item in doc.data.get("skills", []):
-        pinned = item.get("pinnedFolderHash")
-        skills[item["name"]] = pinned if isinstance(pinned, str) else None
-    plugins = {k: bool(v) for k, v in doc.data.get("plugins", {}).items()}
-    return DesiredThirdParty(doc, skills, plugins, set(doc.data.get("marketplaces", {})))
+    skills = {item["name"]: item.get("pinnedFolderHash") for item in doc.data.get("skills", [])}
+    plugins, invalid = _plugin_values(doc.data.get("plugins", {}))
+    return DesiredThirdParty(doc, skills, plugins, set(doc.data.get("marketplaces", {})), invalid)

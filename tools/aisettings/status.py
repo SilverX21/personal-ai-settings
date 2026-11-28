@@ -11,13 +11,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import fsinspect as fs
-from .config import Paths, state_dir_problem
-from .registries import (JsonDoc, SettingsView, SkillLock, read_desired_third_party,
-                         read_installed_plugins, read_json_object, read_known_marketplaces,
-                         read_settings_view, read_skill_lock)
+from .config import Paths, ignored_env_messages, state_dir_problem
+from .registries import (KNOWN_LOCK_VERSION, JsonDoc, SettingsView, SkillLock, compare_folder_hashes,
+                         read_desired_third_party, read_installed_plugins, read_json_object,
+                         read_known_marketplaces, read_settings_view, read_skill_lock)
 
 ATTENTION, INFO = "attention", "info"
 SAMPLE = 5
+_REVISION_SECTION = "Third-party (desired vs observed)"
 _FRONT_MATTER_RE = re.compile(r"\A---\n(.*?)^---[ \t]*$", re.DOTALL | re.MULTILINE)
 _MODEL_RE = re.compile(r"^model:\s*(\S+)\s*$", re.MULTILINE)
 
@@ -218,27 +219,26 @@ def _other_entries(report: StatusReport, installed_skills: list[str], installed_
 def _third_party(report: StatusReport, obs: Observed) -> None:
     p = report.paths
     lock = obs.lock
-    section = "Third-party (desired vs observed)"
+    section = _REVISION_SECTION
     desired = read_desired_third_party(p.repo / "third-party" / "manifest.json")
     if not desired.doc.ok:
         report.add(ATTENTION, section, "third-party/manifest.json", f"desired state {desired.doc.status}"
                    + (f": {desired.doc.error}" if desired.doc.error else ""))
-    observed = lock.skills
+    names = lock.names
     if lock.doc.ok:
-        missing = sorted(set(desired.skills) - set(observed))
-        extra = sorted(set(observed) - set(desired.skills))
-        differs = sorted(n for n, pin in desired.skills.items()
-                         if n in observed and pin and observed[n].get("skillFolderHash") != pin)
+        missing = sorted(set(desired.skills) - names)
+        extra = sorted(names - set(desired.skills))
         if missing:
             report.add(ATTENTION, section, "skills desired, not observed", f"{len(missing)}: {_sample(missing)}")
-        if differs:
-            report.add(ATTENTION, section, "skills at a different revision",
-                       f"{len(differs)} (desired pin != observed hash): {_sample(differs)}")
         if extra:
             report.add(ATTENTION, section, "skills observed, not desired", f"{len(extra)}: {_sample(extra)}")
+        if lock.malformed:
+            report.add(ATTENTION, section, "lock entries with an unexpected shape",
+                       f"{len(lock.malformed)} (not an object): {_sample(lock.malformed)}")
+        _skill_revisions(report, desired.skills, lock)
         folders, _ = fs.list_dir(p.native_skills)
-        without_files = sorted(n for n in observed if n not in folders)
-        unlocked = sorted(n for n in folders if n not in observed and not n.startswith("."))
+        without_files = sorted(n for n in names if n not in folders)
+        unlocked = sorted(n for n in folders if n not in names and not n.startswith("."))
         if without_files:
             report.add(ATTENTION, section, "lock entries without a folder", f"{len(without_files)}: {_sample(without_files)}")
         if unlocked:
@@ -252,12 +252,8 @@ def _third_party(report: StatusReport, obs: Observed) -> None:
             report.add(ATTENTION, section, "plugins desired, not installed", f"{len(not_installed)}: {_sample(not_installed)}")
         if not_desired:
             report.add(ATTENTION, section, "plugins installed, not desired", f"{len(not_desired)}: {_sample(not_desired)}")
-    settings = obs.settings
-    if settings.doc_status == "ok" and desired.doc.ok:
-        changed = sorted(n for n in set(desired.plugins) | set(settings.enabled_plugins)
-                         if desired.plugins.get(n, False) != settings.enabled_plugins.get(n, False))
-        if changed:
-            report.add(ATTENTION, section, "plugin enabled state differs", f"{len(changed)}: {_sample(changed)}")
+    if desired.doc.ok:
+        _plugin_states(report, desired.plugins, desired.invalid_plugins, obs.settings)
     markets = obs.marketplaces
     if obs.marketplaces_doc.ok:
         gap = sorted(desired.marketplaces - markets)
@@ -266,6 +262,62 @@ def _third_party(report: StatusReport, obs: Observed) -> None:
             report.add(ATTENTION, section, "marketplaces desired, not known", f"{len(gap)}: {_sample(gap)}")
         if more:
             report.add(ATTENTION, section, "marketplaces known, not desired", f"{len(more)}: {_sample(more)}")
+
+
+def _skill_revisions(report: StatusReport, pins: dict[str, object], lock: SkillLock) -> None:
+    """Desired pin vs the lock's recorded folder hash. Lock-level only: files are never hashed."""
+    section, observed = _REVISION_SECTION, lock.skills
+    compared = sorted(n for n in pins if n in observed)
+    if not compared:
+        return
+    if lock.version != KNOWN_LOCK_VERSION:
+        report.add(ATTENTION, section, "skill hashes not compared",
+                   f"lock version {lock.version!r} not verified (known: {KNOWN_LOCK_VERSION}); "
+                   f"{len(compared)} revision(s) unverified")
+        return
+    groups: dict[str, list[str]] = {}
+    for name in compared:
+        result = compare_folder_hashes(pins[name], observed[name].get("skillFolderHash"))
+        groups.setdefault(result, []).append(name)
+    messages = {
+        "same": (INFO, "skills at the pinned revision",
+                 "same recorded upstream folder hash; installed files not verified"),
+        "different": (ATTENTION, "skills at a different revision",
+                      "recorded upstream folder hash differs from the pin (lock-level)"),
+        "not-comparable": (ATTENTION, "skill hashes not comparable (unverified)",
+                           "pin and lock hash use different or unrecognized formats"),
+        "not-recorded": (ATTENTION, "skills without a recorded hash", "lock entry has no usable folder hash"),
+        "no-pin": (INFO, "skills without a pin", "desired state records no folder hash"),
+    }
+    for result, (severity, subject, why) in messages.items():
+        if result in groups:
+            report.add(severity, section, subject, f"{len(groups[result])} ({why}): {_sample(groups[result])}")
+
+
+def _plugin_states(report: StatusReport, desired: dict[str, bool], desired_invalid: tuple[str, ...],
+                   live: SettingsView) -> None:
+    """Explicit true/false on both sides, never defaulted. Only user-scope settings are read."""
+    section = _REVISION_SECTION
+    if live.plugins_status in ("unknown", "invalid"):
+        why = (live.error or live.doc_status) if live.plugins_status == "unknown" \
+            else "'enabledPlugins' is not an object"
+        report.add(ATTENTION, section, "plugin enabled state", f"unknown: live settings {why}")
+        return
+    actual = live.enabled_plugins
+    invalid = sorted(set(desired_invalid) | set(live.invalid_plugins))
+    differs = sorted(n for n in desired if n in actual and desired[n] != actual[n])
+    unspecified = sorted(n for n in desired if n not in actual and n not in invalid)
+    undesired = sorted(n for n in actual if n not in desired and n not in invalid)
+    findings = (
+        (differs, "plugin enabled state differs", ""),
+        (invalid, "plugin enabled values not true/false", " (not compared)"),
+        (unspecified, "plugins unspecified in live settings",
+         " (the default for a missing entry was not verified; only user settings are read)"),
+        (undesired, "plugins set in live settings, not desired", ""),
+    )
+    for items, subject, why in findings:
+        if items:
+            report.add(ATTENTION, section, subject, f"{len(items)}{why}: {_sample(items)}")
 
 
 AGENT_READ_LIMIT = 1024 * 1024
@@ -326,17 +378,19 @@ def _registries(report: StatusReport, obs: Observed) -> None:
         else:
             report.add(ATTENTION, section, label, f"{doc.status}: {doc.error} ({doc.path})")
     live = obs.settings
-    if live.doc_status not in ("ok", "missing"):
+    if live.doc_status != "ok" and (live.doc_status != "missing" or live.error):
         report.add(ATTENTION, section, "live settings", f"{live.doc_status}: {live.error}")
     problem = state_dir_problem(p)
     if problem:
         report.add(ATTENTION, section, "state directory", problem)
+    for name, message in ignored_env_messages(p):
+        report.add(ATTENTION, section, name, message)
 
 
 def build_status(paths: Paths) -> StatusReport:
     report = StatusReport(paths)
     obs = read_observed(paths)
-    _first_party(report, set(obs.lock.skills))
+    _first_party(report, obs.lock.names)
     _third_party(report, obs)
     _models(report, obs)
     _registries(report, obs)

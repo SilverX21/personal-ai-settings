@@ -1,4 +1,4 @@
-"""Registry and JSON reading: malformed input and special files."""
+"""Registry and JSON reading: malformed input, special files, identifier comparability."""
 
 from __future__ import annotations
 
@@ -45,6 +45,66 @@ class JsonReaderTest(TempTreeCase):
         result = run_isolated("from pathlib import Path; from aisettings.registries import read_json_object; "
                               f"print(read_json_object(Path({str(link)!r})).status)")
         self.assertEqual(result.stdout.strip(), "not-a-file", result.stderr)
+
+
+class SkillLockShapeTest(TempTreeCase):
+    def test_entries_with_wrong_type_keep_their_names(self) -> None:
+        path = self.write_json(self.base / "lock.json", {"version": 3, "skills": {"ok": {}, "bad": "x"}})
+        lock = reg.read_skill_lock(path)
+        self.assertEqual(set(lock.skills), {"ok"})
+        self.assertEqual(lock.names, {"ok", "bad"})
+        self.assertEqual(lock.malformed, ["bad"])
+
+
+class FolderHashTest(unittest.TestCase):
+    TREE_A, TREE_B = "a" * 40, "b" * 40
+    SHA_A = "c" * 64
+
+    def test_kinds(self) -> None:
+        cases = {None: "missing", "": "missing", 5: "invalid", "abc": "unrecognized",
+                 self.TREE_A: "git-tree", self.TREE_A.upper(): "git-tree", self.SHA_A: "content-sha256"}
+        for value, kind in cases.items():
+            with self.subTest(value=value):
+                self.assertEqual(reg.folder_hash_kind(value), kind)
+
+    def test_comparison(self) -> None:
+        cases = [((self.TREE_A, self.TREE_A.upper()), "same"),
+                 ((self.TREE_A, self.TREE_B), "different"),
+                 ((self.TREE_A, self.SHA_A), "not-comparable"),
+                 (("abc", "abc"), "not-comparable"),
+                 ((None, self.TREE_A), "no-pin"),
+                 ((self.TREE_A, None), "not-recorded"),
+                 ((self.TREE_A, 7), "not-recorded")]
+        for (pin, observed), expected in cases:
+            with self.subTest(pin=pin, observed=observed):
+                self.assertEqual(reg.compare_folder_hashes(pin, observed), expected)
+
+
+class PluginValuesTest(TempTreeCase):
+    def test_settings_plugin_values_are_never_coerced(self) -> None:
+        path = self.write_json(self.base / "settings.json",
+                               {"enabledPlugins": {"on@m": True, "off@m": False, "text@m": "false"}})
+        view = reg.read_settings_view(path)
+        self.assertEqual(view.plugins_status, "ok")
+        self.assertEqual(view.enabled_plugins, {"on@m": True, "off@m": False})
+        self.assertEqual(view.invalid_plugins, ("text@m",))
+
+    def test_missing_key_wrong_type_and_unreadable_are_distinct(self) -> None:
+        cases = [({"model": "x"}, "absent"), ({"enabledPlugins": []}, "invalid")]
+        for data, expected in cases:
+            with self.subTest(expected=expected):
+                path = self.write_json(self.base / "settings.json", data)
+                self.assertEqual(reg.read_settings_view(path).plugins_status, expected)
+        broken = self.write(self.base / "broken.json", "{")
+        self.assertEqual(reg.read_settings_view(broken).plugins_status, "unknown")
+        self.assertEqual(reg.read_settings_view(self.base / "none.json").plugins_status, "absent")
+
+    def test_dangling_settings_link_is_unknown_not_absent(self) -> None:
+        # The configuration exists but cannot be read, so nothing is known about it.
+        self.require_symlinks()
+        link = self.base / "settings.json"
+        os.symlink(self.base / "gone.json", link)
+        self.assertEqual(reg.read_settings_view(link).plugins_status, "unknown")
 
 
 if __name__ == "__main__":
