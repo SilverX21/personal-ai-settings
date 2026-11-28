@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from .fsinspect import inspect_path
+from . import fsinspect
 
 MAX_JSON_BYTES = 16 * 1024 * 1024
 DocStatus = Literal["ok", "missing", "unreadable", "malformed", "unexpected-shape", "not-a-file"]
@@ -30,7 +30,7 @@ class JsonDoc:
 
 
 def read_json_object(path: Path) -> JsonDoc:
-    info = inspect_path(path)
+    info = fsinspect.inspect_path(path)
     if info.kind == "missing":
         return JsonDoc(path, "missing")
     if info.kind == "unreadable":
@@ -40,16 +40,24 @@ def read_json_object(path: Path) -> JsonDoc:
     if info.kind not in ("file", "symlink"):
         return JsonDoc(path, "not-a-file", error=info.kind)
     try:
-        with open(path, "rb") as handle:
-            raw = handle.read(MAX_JSON_BYTES + 1)
+        # Registries may legitimately be symlinks (dotfiles), so links are followed here,
+        # but only to a regular file: a link to a FIFO would otherwise block forever.
+        raw = fsinspect.read_prefix(path, MAX_JSON_BYTES, follow_links=True)
+    except fsinspect.NotRegularFile:
+        return JsonDoc(path, "not-a-file", error="link target is not a regular file")
     except OSError as exc:
         return JsonDoc(path, "unreadable", error=f"{type(exc).__name__}: {exc.strerror or exc}")
     if len(raw) > MAX_JSON_BYTES:
         return JsonDoc(path, "unreadable", error="file too large")
     try:
         data = json.loads(raw.decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        return JsonDoc(path, "malformed", error=str(exc))
+    except UnicodeDecodeError as exc:
+        # str(exc) quotes the offending byte; the position is enough.
+        return JsonDoc(path, "malformed", error=f"not valid UTF-8 at byte {exc.start}")
+    except RecursionError:
+        return JsonDoc(path, "malformed", error="nested too deeply")
+    except ValueError as exc:  # JSONDecodeError, and integers over the digit limit
+        return JsonDoc(path, "malformed", error=str(exc).split(";")[0])
     if not isinstance(data, dict):
         return JsonDoc(path, "unexpected-shape", error=f"top level is {type(data).__name__}, expected object")
     return JsonDoc(path, "ok", data=data)
@@ -112,20 +120,28 @@ class DesiredThirdParty:
     marketplaces: set[str]
 
 
+def _desired_shape_error(data: dict) -> str | None:
+    skills = data.get("skills", [])
+    if not isinstance(skills, list):
+        return "'skills' is not a list"
+    if any(not (isinstance(item, dict) and isinstance(item.get("name"), str)) for item in skills):
+        return "a 'skills' item has no string 'name'"
+    for key in ("plugins", "marketplaces"):
+        if not isinstance(data.get(key, {}), dict):
+            return f"'{key}' is not an object"
+    return None
+
+
 def read_desired_third_party(path: Path) -> DesiredThirdParty:
     doc = read_json_object(path)
+    problem = _desired_shape_error(doc.data) if doc.ok else None
+    if problem:
+        doc = JsonDoc(doc.path, "unexpected-shape", error=problem)
+    if not doc.ok:
+        return DesiredThirdParty(doc, {}, {}, set())
     skills: dict[str, str | None] = {}
-    plugins: dict[str, bool] = {}
-    markets: set[str] = set()
-    if doc.ok:
-        for item in doc.data.get("skills") or []:
-            if isinstance(item, dict) and isinstance(item.get("name"), str):
-                pinned = item.get("pinnedFolderHash")
-                skills[item["name"]] = pinned if isinstance(pinned, str) else None
-        raw_plugins = doc.data.get("plugins")
-        if isinstance(raw_plugins, dict):
-            plugins = {k: bool(v) for k, v in raw_plugins.items()}
-        raw_markets = doc.data.get("marketplaces")
-        if isinstance(raw_markets, dict):
-            markets = set(raw_markets)
-    return DesiredThirdParty(doc, skills, plugins, markets)
+    for item in doc.data.get("skills", []):
+        pinned = item.get("pinnedFolderHash")
+        skills[item["name"]] = pinned if isinstance(pinned, str) else None
+    plugins = {k: bool(v) for k, v in doc.data.get("plugins", {}).items()}
+    return DesiredThirdParty(doc, skills, plugins, set(doc.data.get("marketplaces", {})))

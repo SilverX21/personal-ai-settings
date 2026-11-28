@@ -133,7 +133,7 @@ def _check_install(report: StatusReport, section: str, item: Install, native_nam
         elif cmp.verdict == "line-endings-only":
             report.add(INFO, section, name, f"{kind}, identical except line endings ({ownership})")
         elif cmp.verdict == "incomplete":
-            report.add(ATTENTION, section, name, f"{kind}, comparison incomplete (unreadable or too large)")
+            report.add(ATTENTION, section, name, f"{kind}, comparison incomplete (unreadable, special or vanished entry, or too large)")
         else:
             detail = _describe_comparison(cmp) if expect_dir else "content differs"
             report.add(ATTENTION, section, name,
@@ -268,15 +268,24 @@ def _third_party(report: StatusReport, obs: Observed) -> None:
             report.add(ATTENTION, section, "marketplaces known, not desired", f"{len(more)}: {_sample(more)}")
 
 
-def _agent_model(path: Path) -> str | None:
-    """The `model:` value from the agent's YAML front matter; body text never counts."""
+AGENT_READ_LIMIT = 1024 * 1024
+
+
+def _agent_model(path: Path) -> tuple[bool, str | None]:
+    """(readable, `model:` value) from the YAML front matter; body text never counts.
+
+    Front matter sits at the top, so only a bounded prefix is read.
+    """
     try:
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        raw = fs.read_prefix(path, AGENT_READ_LIMIT)
     except OSError:
-        return None
+        return False, None
+    text = raw[:AGENT_READ_LIMIT].decode("utf-8-sig", errors="replace")
     front = _FRONT_MATTER_RE.match(text.replace("\r\n", "\n"))
+    if front is None and len(raw) > AGENT_READ_LIMIT:
+        return False, None
     match = _MODEL_RE.search(front.group(1)) if front else None
-    return match.group(1) if match else None
+    return True, match.group(1) if match else None
 
 
 def _models(report: StatusReport, obs: Observed) -> None:
@@ -294,8 +303,10 @@ def _models(report: StatusReport, obs: Observed) -> None:
         target = p.claude_agents / name
         if fs.inspect_path(target).kind != "file":
             continue
-        repo_value, live_value = _agent_model(p.repo / "agents" / name), _agent_model(target)
-        if live_value is None and repo_value:
+        (repo_ok, repo_value), (live_ok, live_value) = _agent_model(p.repo / "agents" / name), _agent_model(target)
+        if not (repo_ok and live_ok):
+            report.add(ATTENTION, section, name, "model line not checked (unreadable or too large)")
+        elif live_value is None and repo_value:
             report.add(ATTENTION, section, name, f"installed copy has no model line (inherits the session "
                        f"model); repo pins {repo_value}")
         elif live_value != repo_value:

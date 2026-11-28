@@ -6,12 +6,13 @@ Windows reparse points (junctions included) are reported, never traversed.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
 import stat
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import BinaryIO, Literal
 
 PathKind = Literal["missing", "symlink", "reparse", "dir", "file", "other", "unreadable"]
 Verdict = Literal["identical", "line-endings-only", "divergent", "incomplete"]
@@ -20,7 +21,42 @@ Verdict = Literal["identical", "line-endings-only", "divergent", "incomplete"]
 IGNORED_NAMES = frozenset({".DS_Store", "__pycache__"})
 MAX_TREE_ENTRIES = 20_000
 MAX_NORMALIZED_BYTES = 8 * 1024 * 1024
+MAX_HASH_BYTES = 64 * 1024 * 1024
+# Signatures that record that an entry was NOT read: equal placeholders prove nothing.
+UNINSPECTED = frozenset({"unreadable", "too-large", "other", "reparse", "missing"})
 _REPARSE_FLAG = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+# POSIX only. Windows has neither flag, and its named pipes live outside the filesystem
+# namespace (\\.\pipe\), so a plain open cannot block on one there.
+_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_BINARY = getattr(os, "O_BINARY", 0)
+
+
+class NotRegularFile(OSError):
+    """What was opened is a FIFO, device, directory or other non-regular file."""
+
+
+def open_regular(path: Path, *, follow_links: bool = False) -> BinaryIO:
+    """Open for reading only if `path` is a regular file; raise NotRegularFile otherwise.
+
+    O_NONBLOCK keeps open() from waiting on a FIFO, and fstat checks what was actually
+    opened, so a file swapped for a pipe, device or link after lstat is refused.
+    """
+    flags = os.O_RDONLY | _NONBLOCK | _BINARY | (0 if follow_links else _NOFOLLOW)
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise NotRegularFile(errno.EINVAL, "not a regular file")
+        return os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def read_prefix(path: Path, limit: int, *, follow_links: bool = False) -> bytes:
+    """Up to limit + 1 bytes, so callers can tell 'exactly limit' from 'larger'."""
+    with open_regular(path, follow_links=follow_links) as handle:
+        return handle.read(limit + 1)
 
 
 @dataclass(frozen=True)
@@ -74,16 +110,18 @@ def list_dir(path: Path) -> tuple[list[str], str | None]:
 
 
 def file_signature(path: Path) -> tuple:
-    """('file', raw_sha256, newline_normalized_sha256) or ('unreadable', reason)."""
+    """('file', raw_sha256, newline_normalized_sha256), ('too-large',) or ('unreadable', reason)."""
     raw = hashlib.sha256()
     normalized = hashlib.sha256()
     size = 0
     pending_cr = False
     try:
-        with open(path, "rb") as handle:
+        with open_regular(path) as handle:
             while chunk := handle.read(65536):
                 raw.update(chunk)
                 size += len(chunk)
+                if size > MAX_HASH_BYTES:
+                    return ("too-large",)
                 if size <= MAX_NORMALIZED_BYTES:
                     data = (b"\r" if pending_cr else b"") + chunk
                     pending_cr = data.endswith(b"\r")
@@ -167,9 +205,9 @@ def compare_signatures(source: dict[str, tuple], installed: dict[str, tuple],
             changed.append(rel)
     only_source = tuple(sorted(source.keys() - installed.keys()))
     only_installed = tuple(sorted(installed.keys() - source.keys()))
-    unreadable = any(sig[0] == "unreadable" for sig in (*source.values(), *installed.values()))
+    uninspected = any(sig[0] in UNINSPECTED for sig in (*source.values(), *installed.values()))
     verdict: Verdict
-    if truncated or unreadable:
+    if truncated or uninspected:
         verdict = "incomplete"
     elif changed or only_source or only_installed:
         verdict = "divergent"

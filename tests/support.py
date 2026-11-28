@@ -11,11 +11,20 @@ import json
 import os
 import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_isolated(code: str, timeout: float = 10) -> subprocess.CompletedProcess:
+    """Run `code` in a child Python, so a call that blocks fails the test instead of hanging it."""
+    env = {**os.environ, "PYTHONPATH": str(REPO_ROOT / "tools"), "PYTHONDONTWRITEBYTECODE": "1"}
+    return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True,
+                          timeout=timeout)
 
 
 def symlinks_supported(base: Path) -> tuple[bool, str]:

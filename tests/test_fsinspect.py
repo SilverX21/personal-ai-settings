@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from aisettings import fsinspect as fs
-from tests.support import TempTreeCase
+from tests.support import TempTreeCase, run_isolated
 
 
 class InspectPathTest(TempTreeCase):
@@ -123,6 +123,35 @@ class TreeComparisonTest(TempTreeCase):
         sa, sb = fs.tree_signature(a, limit=1), fs.tree_signature(b)
         self.assertTrue(sa.truncated)
         self.assertEqual(fs.compare_signatures(sa.entries, sb.entries, True).verdict, "incomplete")
+
+    def test_uninspected_entries_on_both_sides_are_never_identical(self) -> None:
+        # Equal placeholders mean "not looked at", not "same content".
+        for placeholder in (("other",), ("reparse",), ("missing",), ("too-large",)):
+            with self.subTest(placeholder=placeholder):
+                verdict = fs.compare_signatures({"x": placeholder}, {"x": placeholder}).verdict
+                self.assertEqual(verdict, "incomplete")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes are not filesystem objects on Windows")
+    def test_named_pipes_in_both_trees_make_the_comparison_incomplete(self) -> None:
+        a, b = self.make_pair()
+        os.mkfifo(a / "pipe")
+        os.mkfifo(b / "pipe")
+        self.assertEqual(self.compare(a, b).verdict, "incomplete")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes are not filesystem objects on Windows")
+    def test_file_replaced_by_named_pipe_does_not_block_hashing(self) -> None:
+        # Simulates a file swapped for a pipe between lstat and open.
+        fifo = self.base / "swapped"
+        os.mkfifo(fifo)
+        result = run_isolated("from pathlib import Path; from aisettings.fsinspect import file_signature; "
+                              f"print(file_signature(Path({str(fifo)!r}))[0])")
+        self.assertEqual(result.stdout.strip(), "unreadable", result.stderr)
+
+    def test_file_over_the_hash_limit_is_too_large(self) -> None:
+        a, b = self.make_pair()
+        with mock.patch.object(fs, "MAX_HASH_BYTES", 4):
+            self.assertEqual(fs.file_signature(a / "SKILL.md"), ("too-large",))
+            self.assertEqual(self.compare(a, b).verdict, "incomplete")
 
     def test_links_inside_trees_are_recorded_not_followed(self) -> None:
         self.require_symlinks()

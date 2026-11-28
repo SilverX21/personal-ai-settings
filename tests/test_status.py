@@ -212,6 +212,13 @@ class RegistryAndThirdPartyTest(StatusTestCase):
         self.assertNotIn("do-not-print", rendered)
         self.assertNotIn("SECRET_TOKEN", rendered)
 
+    def test_wrongly_typed_manifest_sections_do_not_crash(self) -> None:
+        for bad in ({"skills": 5}, {"skills": True}, {"skills": ["x"]}, {"plugins": []}, {"marketplaces": "m"}):
+            with self.subTest(bad=bad):
+                self.write_json(self.repo / "third-party" / "manifest.json", bad)
+                finding = self.one(self.report(), "Third-party (desired vs observed)", "third-party/manifest.json")
+                self.assertIn("unexpected-shape", finding.message)
+
 
 class ModelDriftTest(StatusTestCase):
     def test_default_model_and_agent_model_drift(self) -> None:
@@ -230,6 +237,18 @@ class ModelDriftTest(StatusTestCase):
         self.write(self.claude / "agents" / "helper.md",
                    "---\r\nname: helper\r\nmodel: claude-sonnet-5-5\r\n---\r\nbody\r\n")
         self.assertEqual(self.find(self.report(), "Model configuration", "helper.md"), [])
+
+    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+                     "POSIX permission bits do not restrict root or Windows ACLs")
+    def test_unreadable_agent_is_not_reported_as_missing_model(self) -> None:
+        installed = self.write(self.claude / "agents" / "helper.md", "---\nname: helper\n---\n")
+        os.chmod(installed, 0)
+        try:
+            messages = [f.message for f in self.find(self.report(), "Model configuration", "helper.md")]
+        finally:
+            os.chmod(installed, 0o644)
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn("not checked", messages[0])
 
     def test_state_directory_inside_provider_directory(self) -> None:
         paths = resolve_paths(str(self.repo), str(self.claude), str(self.agents), str(self.claude / "state"),

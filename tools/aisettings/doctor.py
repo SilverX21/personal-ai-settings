@@ -191,9 +191,8 @@ def _check_line_endings(report: DoctorReport, repo: Path) -> None:
             if fs.inspect_path(path).kind != "file":
                 continue
             try:
-                with open(path, "rb") as handle:
-                    if b"\r\n" in handle.read(1 << 20):
-                        crlf.append(path.relative_to(repo).as_posix())
+                if b"\r\n" in fs.read_prefix(path, 1 << 20):
+                    crlf.append(path.relative_to(repo).as_posix())
             except OSError:
                 continue
     if crlf:
