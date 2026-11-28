@@ -1,116 +1,111 @@
 #!/usr/bin/env bash
-# Wire this repo into ~/.claude as the source of truth, and rehydrate third-party skills.
-# Idempotent. Backs up anything real it would replace. Never overwrites settings.json.
+# Legacy installer, safe mode. Links first-party skills and agents into the Claude
+# configuration directory as symlinks to this repo.
 #
-#   ./install.sh              symlink my stuff + reinstall third-party skills
-#   ./install.sh --link-only  symlink only, skip the network
+#   ./install.sh            preview: print what would happen, change nothing
+#   ./install.sh --apply    create links that are missing; enable the repo git hooks
 #
-# Also points core.hooksPath at .githooks so the cspell pre-commit gate is live.
+# It never replaces, moves or removes anything that already exists (real directories,
+# files, symlinks pointing elsewhere, dangling symlinks): those are reported as
+# conflicts and left alone. It never writes native lock files and never installs
+# third-party components; those belong to their native managers (docs/adr/0004).
+# Adopting existing installs needs ownership tooling that does not exist yet
+# (docs/adr/0003). For a read-only report, run: python3 tools/manage.py status
+#
+# Exit codes: 0 no conflicts · 1 conflicts reported · 2 usage error (including a
+# relative CLAUDE_CONFIG_DIR).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CLAUDE="$HOME/.claude"
-AGENTS="$HOME/.agents"
-STAMP="$(date +%Y%m%d-%H%M%S)"
+CLAUDE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
-info() { printf '  %s\n' "$*"; }
-warn() { printf '  !! %s\n' "$*" >&2; }
+usage() { sed -n '2,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-BACKUPS="$CLAUDE/.backups/$STAMP"
+APPLY=0
+case "$#:${1:-}" in
+  0:) ;;
+  1:--apply) APPLY=1 ;;
+  1:-h|1:--help) usage; exit 0 ;;
+  1:--link-only)
+    echo "install.sh: --link-only was removed. Third-party installs are no longer performed," >&2
+    echo "so plain './install.sh' (preview) or './install.sh --apply' already skip the network." >&2
+    exit 2 ;;
+  *) usage >&2; exit 2 ;;
+esac
 
-# Symlink src -> dest, backing up a real file/dir already sitting there.
-# Backups go OUTSIDE ~/.claude/skills — a stale copy left in there still has a
-# SKILL.md and would register as a duplicate skill.
+# A relative value would resolve against the cwd, and tools/manage.py ignores it, so the
+# two would disagree about the target. Fail fast instead of guessing.
+case "$CLAUDE" in
+  /*) ;;
+  *) echo "install.sh: CLAUDE_CONFIG_DIR must be an absolute path (got '$CLAUDE')." >&2; exit 2 ;;
+esac
+
+info()     { printf '  %-9s %s\n' "$1" "$2"; }
+CONFLICTS=0
+conflict() { CONFLICTS=$((CONFLICTS + 1)); printf '  %-9s %s  (%s)\n' "conflict" "$1" "$2"; }
+
+# Link src -> dest only when nothing exists at dest. Anything already there is reported.
 link() {
-  local src="$1" dest="$2"
-  mkdir -p "$(dirname "$dest")"
+  local src="${1%/}" dest="$2" current
   if [ -L "$dest" ]; then
-    [ "$(readlink "$dest")" = "$src" ] && { info "ok       $dest"; return; }
-    rm "$dest"
-  elif [ -e "$dest" ]; then
-    mkdir -p "$BACKUPS"
-    mv "$dest" "$BACKUPS/$(basename "$dest")"
-    warn "backed up $(basename "$dest") -> $BACKUPS/"
+    current="$(readlink "$dest")"
+    # Earlier versions of this script linked "<src>/" with a trailing slash.
+    if [ "${current%/}" = "$src" ]; then info "ok" "$dest"; return; fi
+    if [ -e "$dest" ]; then conflict "$dest" "symlink points elsewhere: $current"
+    else conflict "$dest" "dangling symlink: $current"; fi
+    return
   fi
+  if [ -d "$dest" ]; then conflict "$dest" "existing directory, not replaced"; return; fi
+  if [ -e "$dest" ]; then conflict "$dest" "existing file, not replaced"; return; fi
+
+  if [ "$APPLY" -eq 0 ]; then info "would link" "$dest"; return; fi
+  mkdir -p "$(dirname "$dest")"
+  # Re-check right before linking: `ln -s src dir` would create a link INSIDE dir.
+  if [ -e "$dest" ] || [ -L "$dest" ]; then conflict "$dest" "appeared during run, not replaced"; return; fi
   ln -s "$src" "$dest"
-  info "linked   $dest"
+  info "linked" "$dest"
 }
 
-echo "==> Linking authored skills and agents"
+if [ "$APPLY" -eq 1 ]; then echo "==> Applying (only missing links are created)"
+else echo "==> Preview only — nothing will change. Re-run with --apply to create missing links."; fi
+
+echo "==> First-party skills -> $CLAUDE/skills"
 for skill in "$REPO"/skills/*/; do
+  [ -d "$skill" ] || continue
   link "$skill" "$CLAUDE/skills/$(basename "$skill")"
 done
+
+echo "==> First-party agents -> $CLAUDE/agents"
 for agent in "$REPO"/agents/*.md; do
+  [ -f "$agent" ] || continue
   link "$agent" "$CLAUDE/agents/$(basename "$agent")"
 done
 
-echo "==> Enabling repo git hooks"
+echo "==> Repo git hooks"
 if [ -d "$REPO/.git" ]; then
-  git -C "$REPO" config core.hooksPath .githooks
-  info "ok       core.hooksPath -> .githooks"
+  hooks="$(git -C "$REPO" config --get core.hooksPath || true)"
+  if [ "$hooks" = ".githooks" ]; then info "ok" "core.hooksPath -> .githooks"
+  elif [ -n "$hooks" ]; then conflict "core.hooksPath" "already set to '$hooks', not changed"
+  elif [ "$APPLY" -eq 1 ]; then git -C "$REPO" config core.hooksPath .githooks; info "set" "core.hooksPath -> .githooks"
+  else info "would set" "core.hooksPath -> .githooks"; fi
 else
-  warn "not a git checkout, skipped core.hooksPath"
-fi
-
-echo "==> Restoring skill lock"
-mkdir -p "$AGENTS"
-if [ -e "$AGENTS/.skill-lock.json" ] && \
-   ! cmp -s "$REPO/third-party/skill-lock.json" "$AGENTS/.skill-lock.json"; then
-  cp "$AGENTS/.skill-lock.json" "$AGENTS/.skill-lock.json.bak-$STAMP"
-  warn "existing lock differs, backed up"
-fi
-cp "$REPO/third-party/skill-lock.json" "$AGENTS/.skill-lock.json"
-info "ok       $AGENTS/.skill-lock.json"
-
-if [ "${1:-}" = "--link-only" ]; then
-  echo "==> Skipping third-party install (--link-only)"
-else
-  echo "==> Reinstalling third-party skills from manifest"
-  tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' EXIT
-
-  # name<TAB>url<TAB>skillPath, one per line
-  python3 -c '
-import json,sys
-m=json.load(open(sys.argv[1]))
-for s in m["skills"]:
-    print("\t".join([s["name"], s["url"], s["skillPath"]]))
-' "$REPO/third-party/manifest.json" | while IFS=$'\t' read -r name url path; do
-    dest="$AGENTS/skills/$name"
-    [ -e "$dest" ] && { info "have     $name"; continue; }
-
-    # one shallow clone per repo, reused across skills that share it
-    clone="$tmp/$(echo "$url" | shasum | cut -c1-12)"
-    [ -d "$clone" ] || git clone --depth 1 --quiet "$url" "$clone" 2>/dev/null || {
-      warn "clone failed: $name ($url)"; continue; }
-
-    src="$clone/$(dirname "$path")"
-    [ -d "$src" ] || { warn "not found in repo: $name -> $path"; continue; }
-    mkdir -p "$AGENTS/skills"
-    cp -R "$src" "$dest"
-    info "fetched  $name"
-  done
-
-  echo "==> Linking third-party skills into ~/.claude"
-  for skill in "$AGENTS"/skills/*/; do
-    name="$(basename "$skill")"
-    [ -e "$REPO/skills/$name" ] && continue   # ours wins, already linked above
-    link "$skill" "$CLAUDE/skills/$name"
-  done
+  info "skipped" "not a git checkout"
 fi
 
 cat <<EOF
 
-==> Manual steps left (deliberately not automated)
+==> Not done by this script (deliberately)
 
-  settings.json  Not overwritten — it holds machine-specific absolute paths and
-                 your live plugin state. Compare and merge by hand:
-                   diff $REPO/config/settings.json $CLAUDE/settings.json
+  third-party    Skills: use the native skills CLI (npx skills ...). Plugins: use
+                 /plugin in Claude Code. Desired state: third-party/manifest.json.
+                 This script never writes ~/.agents/.skill-lock.json.
+  settings.json  Never written. Compare by hand: diff config/settings.json "$CLAUDE/settings.json"
+  conflicts      Never resolved automatically. Inspect with: python3 tools/manage.py status
 
-  plugins        Marketplaces + enabled plugins are listed in
-                 third-party/manifest.json. Add them with /plugin in Claude Code.
-
-  graphify       CLI-managed, not vendored. Check: which graphify
-
-Done.
 EOF
+
+if [ "$CONFLICTS" -gt 0 ]; then
+  echo "$CONFLICTS conflict(s) reported; nothing was replaced."
+  exit 1
+fi
+echo "Done."
