@@ -5,18 +5,16 @@
 ## Context
 
 First-party skills cover unrelated domains (AWS, Azure, Terraform, .NET, planning,
-travel). Several contain scripts that look alike (`validate_skill.py`,
-`reference-freshness.py`) but check different, domain-specific contracts. A user may
-want one skill without the rest of the repository.
+travel). Several hold look-alike scripts (`validate_skill.py`, `reference-freshness.py`)
+that check different, domain-specific contracts. A user may want one skill alone.
 
 ## Decision
 
-1. Each skill is self-contained and independently installable. It can be installed as
-   part of the whole repository, alone, in any compatible combination, next to
-   third-party components, and without keeping access to this repository.
-2. A skill must not require unrelated components. Required dependencies are explicitly
-   identified and either bundled or resolved through a documented mechanism. Optional
-   integrations degrade gracefully.
+1. Each skill is self-contained and independently installable: with the whole
+   repository, alone, in any compatible combination, next to third-party components,
+   and without keeping access to this repository.
+2. A skill must not require unrelated components. Required dependencies are bundled or
+   resolved through a documented mechanism; optional integrations degrade gracefully.
 3. Domain-specific scripts, validation rules, references, agents and conventions stay
    inside their skill. Similar-looking code is not consolidated for that reason alone.
 4. Only genuinely domain-independent functionality is considered for sharing.
@@ -24,20 +22,18 @@ want one skill without the rest of the repository.
 
 ## Alternatives considered
 
-- **Shared runtime library for validators and freshness checks.** Rejected: every skill
-  would gain a hidden dependency and stop working when copied alone.
-- **One canonical script copied into each skill by a sync step.** Not adopted: domains
-  have different reasons to change; consistency can be enforced by tests instead.
+- **Shared runtime library for validators and freshness checks.** Rejected: a hidden
+  dependency in every skill, which then breaks when copied alone.
+- **One canonical script synced into each skill.** Not adopted: domains change for
+  different reasons; tests can enforce consistency instead.
 
 ## Rationale
 
-Intentional duplication is cheaper than coupling unrelated domains. A skill that works
-when copied alone is the simplest possible distribution model.
+Intentional duplication beats coupling unrelated domains; a skill copied alone just works.
 
 ## Consequences
 
-- Duplicated code is acceptable when it preserves independence.
-- Repository-level tooling may read and run components; components must not depend on
-  repository tooling.
-- Known current violation: `plan-master` depends on agents in the root `agents/`
-  folder. Fixing it is planned (see [`../roadmap.md`](../roadmap.md)).
+- Duplicated code is acceptable when it preserves independence. Repository tooling may
+  read and run components; components never depend on it.
+- Known violation: `plan-master` depends on the root `agents/` folder. The fix is
+  planned in [`../roadmap.md`](../roadmap.md).

@@ -4,16 +4,14 @@
 
 ## Context
 
-The legacy tooling is Bash, which is unavailable on Windows without Git Bash and hard
-to test safely. Python is already required by the installer's manifest parsing,
-`third-party/refresh-manifest.py` and every skill validator.
+The legacy tooling is Bash: unavailable on Windows without Git Bash, hard to test safely.
+Python is already required by `third-party/refresh-manifest.py` and every skill validator.
 
 ## Decision
 
-1. Management tooling is written in Python using only the standard library, with a
-   single entry point: `tools/manage.py`.
+1. Management tooling is Python, standard library only, entry point `tools/manage.py`.
 2. Modules are split by responsibility, not by size. No framework, plugin system or
-   dependency-injection layer is introduced without a demonstrated need.
+   dependency-injection layer without a demonstrated need.
 3. All locations are configurable: repository root, Claude configuration directory,
    native third-party skill directory, and management state directory.
 4. The management state directory lives **outside provider-owned directories**
@@ -36,5 +34,5 @@ isolated tests without new dependencies.
 
 ## Consequences
 
-- Supported Python versions are documented in [`../../tools/README.md`](../../tools/README.md).
-- Phase 1 delivers only the read-only `status` and `doctor` commands.
+- Supported Python versions: [`../../tools/README.md`](../../tools/README.md). Phase 1
+  delivers only the read-only `status` and `doctor` commands.

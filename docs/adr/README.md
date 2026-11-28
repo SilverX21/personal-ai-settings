@@ -8,12 +8,17 @@ decision (or per tightly related group), numbered in order. Numbers are never re
 | Status | Meaning |
 |---|---|
 | Accepted | Approved by the owner. Implementation must follow it. |
-| Proposed | Written down for review. Not binding until accepted. |
+| Proposed | Not used for new files: proposals live in the roadmap (see below). |
 | Deferred | Explicitly postponed until a demonstrated need exists. |
 | Superseded by NNNN | Replaced. Kept for history. |
 
 Only **Accepted** records describe established architecture. Proposals and deferred
 items live in [`../roadmap.md`](../roadmap.md) until the owner accepts them.
+
+**Decision (owner, 2026-11-28):** proposals stay in the roadmap; no Proposed ADR files
+are written. A record is created when the owner accepts a decision (or supersedes one).
+Why: one place to review open work, and `adr/` holds only binding architecture. This
+replaces the earlier plan of numbered Proposed records (0009–0016).
 
 ## Format
 
