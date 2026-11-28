@@ -6,6 +6,7 @@ import io
 import os
 import unittest
 from contextlib import redirect_stdout
+from pathlib import PureWindowsPath
 from unittest import mock
 
 import manage
@@ -269,19 +270,31 @@ class ReadOnlyStatusTest(StatusTestCase):
 
 
 class ShortenHomeTest(unittest.TestCase):
-    def shorten(self, text: str, home: str) -> str:
-        with mock.patch.object(manage.Path, "home", return_value=manage.Path(home)):
+    # Fixtures use the platform's own separator: on Windows, Path("/Users/a") is "\Users\a".
+    SEP = os.sep
+    HOME = str(manage.Path("/Users/a"))
+
+    def shorten(self, text: str, home) -> str:
+        with mock.patch.object(manage.Path, "home", return_value=home):
             return manage._shorten_home(text)
 
     def test_home_is_replaced_only_as_a_whole_path_component(self) -> None:
-        text = "/Users/a/.claude (/Users/ab/x) /Users/a"
-        self.assertEqual(self.shorten(text, "/Users/a"), "~/.claude (/Users/ab/x) ~")
+        home, sep = self.HOME, self.SEP
+        text = f"{home}{sep}.claude ({home}b{sep}x) {home}"
+        self.assertEqual(self.shorten(text, manage.Path(home)), f"~{sep}.claude ({home}b{sep}x) ~")
 
     def test_home_inside_a_longer_path_is_kept(self) -> None:
-        self.assertEqual(self.shorten("/Volumes/x/Users/a/y", "/Users/a"), "/Volumes/x/Users/a/y")
+        text = f"{self.SEP}Volumes{self.SEP}x{self.HOME}{self.SEP}y"
+        self.assertEqual(self.shorten(text, manage.Path(self.HOME)), text)
 
     def test_root_home_is_never_shortened(self) -> None:
-        self.assertEqual(self.shorten("/etc/x", "/"), "/etc/x")
+        text = f"{self.SEP}etc{self.SEP}x"
+        self.assertEqual(self.shorten(text, manage.Path(self.SEP)), text)
+
+    def test_windows_style_home_on_any_platform(self) -> None:
+        home = PureWindowsPath(r"C:\Users\a")
+        text = r"C:\Users\a\.claude (C:\Users\ab\x)"
+        self.assertEqual(self.shorten(text, home), r"~\.claude (C:\Users\ab\x)")
 
 
 if __name__ == "__main__":
