@@ -10,7 +10,7 @@ architecture.
 | Phase | Name | Status | Depends on |
 |---|---|---|---|
 | 0 | Architecture governance (ADRs, this roadmap) | Implemented, pending owner review | — |
-| 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented, pending owner review; CI not yet run (Windows and Linux unverified) | 0 |
+| 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 46169772523, 2026-11-28). `install.sh` is POSIX-only and skipped on Windows | 0 |
 | 2 | Validation orchestration and the freshness contract | Proposed | 1 |
 | 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | Proposed | 1 |
 | 4 | Live reconciliation, one component at a time | Proposed | 3 |

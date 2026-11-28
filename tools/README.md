@@ -114,6 +114,7 @@ python3 -m unittest discover -s tests -t . -v
 Every test runs against temporary fixtures with spaces and non-ASCII characters in their
 paths; none touches the real home directory. Platform-specific tests skip with a reason
 when the capability is genuinely unavailable (for example, real junctions only exist on
-Windows; the legacy `install.sh` tests are POSIX-only). CI is configured to run the
-suite on macOS, Linux and Windows (`.github/workflows/tests.yml`); it has not run yet, so
-Linux, Windows and Python 3.11 support are untested.
+Windows; the legacy `install.sh` tests are POSIX-only). CI runs the suite on macOS,
+Linux and Windows × Python 3.11 and 3.15 (`.github/workflows/tests.yml`); all six jobs
+passed on 2026-11-28. On Windows the 13 `install.sh` tests and 2 POSIX-permission tests
+skip by design.
