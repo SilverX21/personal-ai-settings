@@ -149,6 +149,47 @@ class LegacyInstallerTest(TempTreeCase):
         self.assertTrue(alpha_lines, result.stdout)
         self.assertTrue(all("ok" in line and "conflict" not in line for line in alpha_lines), alpha_lines)
 
+    # --- repo git hooks ---------------------------------------------------------
+
+    def git_repo(self) -> list[str]:
+        """Make the fake repo a git checkout; return the git command prefix for it."""
+        git = shutil.which("git")
+        if git is None:
+            self.skipTest("git not found on PATH")
+        # Fake HOME and no system config: the real user's git config must not apply.
+        self.git_env = {"HOME": str(self.home), "PATH": os.environ.get("PATH", ""),
+                        "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "C"}
+        subprocess.run([git, "init", "-q", str(self.repo)], env=self.git_env, check=True,
+                       capture_output=True, timeout=60)
+        return [git, "-C", str(self.repo)]
+
+    def hooks_path(self, git: list[str]) -> str:
+        result = subprocess.run([*git, "config", "--get", "core.hooksPath"], env=self.git_env,
+                                capture_output=True, text=True, timeout=60)
+        return result.stdout.strip()
+
+    def test_preview_does_not_set_hooks_path(self) -> None:
+        git = self.git_repo()
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("would set", result.stdout)
+        self.assertEqual(self.hooks_path(git), "")
+
+    def test_apply_sets_hooks_path_when_unset(self) -> None:
+        git = self.git_repo()
+        result = self.run_installer("--apply")
+        self.assertIn(result.returncode, (0, 1), result.stdout + result.stderr)
+        self.assertEqual(self.hooks_path(git), ".githooks")
+
+    def test_apply_keeps_a_different_hooks_path_and_reports_conflict(self) -> None:
+        git = self.git_repo()
+        subprocess.run([*git, "config", "core.hooksPath", "custom-hooks"], env=self.git_env,
+                       check=True, timeout=60)
+        result = self.run_installer("--apply")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("already set to 'custom-hooks'", result.stdout)
+        self.assertEqual(self.hooks_path(git), "custom-hooks")
+
     # --- arguments --------------------------------------------------------------
 
     def test_removed_link_only_flag_is_rejected_without_changes(self) -> None:
@@ -167,6 +208,15 @@ class LegacyInstallerTest(TempTreeCase):
                 self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
                 self.assertEqual(before, self.snapshot())
                 self.assertIn("CLAUDE_CONFIG_DIR", result.stderr)
+
+    def test_help_prints_both_usage_lines_without_changes(self) -> None:
+        before = self.snapshot()
+        result = self.run_installer("--help")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("./install.sh            preview", result.stdout)
+        self.assertIn("./install.sh --apply", result.stdout)
+        self.assertNotIn("Exit codes", result.stdout)
+        self.assertEqual(before, self.snapshot())
 
     def test_unknown_argument_is_rejected_without_changes(self) -> None:
         before = self.snapshot()
