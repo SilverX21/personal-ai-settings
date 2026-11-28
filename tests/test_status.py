@@ -1,0 +1,261 @@
+"""`status` against isolated fixtures: classification, ownership, registries, read-only."""
+
+from __future__ import annotations
+
+import io
+import os
+import unittest
+from contextlib import redirect_stdout
+
+import manage
+from aisettings import status
+from aisettings.config import resolve_paths
+from tests.support import TempTreeCase, inventory
+
+
+class StatusTestCase(TempTreeCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.make_skill("alpha")
+        self.make_skill("beta")
+        self.make_agent("helper")
+        self.write_json(self.repo / "config" / "settings.json", {"model": "claude-sonnet-5-5"})
+        self.write_json(self.repo / "third-party" / "manifest.json", {"skills": [], "plugins": {}, "marketplaces": {}})
+
+    def paths(self):
+        return resolve_paths(str(self.repo), str(self.claude), str(self.agents), str(self.state),
+                             environ={}, platform="linux", home=self.home)
+
+    def report(self) -> status.StatusReport:
+        return status.build_status(self.paths())
+
+    def find(self, report, section: str, subject: str):
+        return [f for f in report.findings if f.section == section and f.subject == subject]
+
+    def one(self, report, section: str, subject: str):
+        matches = self.find(report, section, subject)
+        self.assertEqual(len(matches), 1, [(f.section, f.subject, f.message) for f in report.findings])
+        return matches[0]
+
+
+class InstalledComponentTest(StatusTestCase):
+    def test_missing_installation_directories(self) -> None:
+        report = self.report()
+        self.assertEqual(self.one(report, "First-party skills", "alpha").message, "not installed")
+        self.assertEqual(self.one(report, "First-party agents", "helper.md").message, "not installed")
+        self.assertEqual(report.attention, 0, [(f.subject, f.message) for f in report.findings
+                                                if f.severity == status.ATTENTION])
+
+    def test_identical_copy_does_not_establish_ownership(self) -> None:
+        self.copy_tree(self.repo / "skills" / "alpha", self.claude / "skills" / "alpha")
+        finding = self.one(self.report(), "First-party skills", "alpha")
+        self.assertEqual(finding.severity, status.INFO)
+        self.assertIn("identical", finding.message)
+        self.assertIn("ownership unknown", finding.message)
+
+    def test_divergent_copy_is_reported_as_attention_not_as_unauthorized(self) -> None:
+        self.copy_tree(self.repo / "skills" / "alpha", self.claude / "skills" / "alpha")
+        self.write(self.claude / "skills" / "alpha" / "SKILL.md", "local edit\n")
+        self.write(self.claude / "skills" / "alpha" / "references" / "extra.md")
+        finding = self.one(self.report(), "First-party skills", "alpha")
+        self.assertEqual(finding.severity, status.ATTENTION)
+        self.assertIn("not necessarily unauthorized", finding.message)
+        self.assertIn("SKILL.md", finding.message)
+        self.assertIn("references/extra.md", finding.message)
+
+    def test_line_ending_only_difference(self) -> None:
+        self.write(self.claude / "agents" / "helper.md",
+                   (self.repo / "agents" / "helper.md").read_text().replace("\n", "\r\n"))
+        finding = self.one(self.report(), "First-party agents", "helper.md")
+        self.assertIn("line endings", finding.message)
+
+    def test_unexpected_type_at_target(self) -> None:
+        self.write(self.claude / "skills" / "alpha", "a file where a directory belongs\n")
+        finding = self.one(self.report(), "First-party skills", "alpha")
+        self.assertIn("unexpected type", finding.message)
+
+    def test_valid_symlink_to_repo_does_not_establish_ownership(self) -> None:
+        self.require_symlinks()
+        (self.claude / "skills").mkdir(parents=True)
+        self.dir_link(self.repo / "skills" / "alpha", self.claude / "skills" / "alpha")
+        finding = self.one(self.report(), "First-party skills", "alpha")
+        self.assertEqual(finding.severity, status.INFO)
+        self.assertIn("symlink to this repo", finding.message)
+        self.assertIn("ownership unknown", finding.message)
+
+    def test_relative_symlink_to_repo(self) -> None:
+        self.require_symlinks()
+        (self.claude / "skills").mkdir(parents=True)
+        self.dir_link(os.path.relpath(self.repo / "skills" / "alpha", self.claude / "skills"),
+                   self.claude / "skills" / "alpha")
+        self.assertIn("symlink to this repo", self.one(self.report(), "First-party skills", "alpha").message)
+
+    def test_symlink_pointing_elsewhere(self) -> None:
+        self.require_symlinks()
+        elsewhere = self.write(self.base / "elsewhere" / "SKILL.md").parent
+        (self.claude / "skills").mkdir(parents=True)
+        self.dir_link(elsewhere, self.claude / "skills" / "alpha")
+        finding = self.one(self.report(), "First-party skills", "alpha")
+        self.assertEqual(finding.severity, status.ATTENTION)
+        self.assertIn("points elsewhere", finding.message)
+
+    def test_dangling_symlink(self) -> None:
+        self.require_symlinks()
+        (self.claude / "skills").mkdir(parents=True)
+        self.dir_link(self.base / "gone", self.claude / "skills" / "alpha")
+        finding = self.one(self.report(), "First-party skills", "alpha")
+        self.assertEqual(finding.severity, status.ATTENTION)
+        self.assertIn("dangling", finding.message)
+
+    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+                     "POSIX permission bits do not restrict root or Windows ACLs")
+    def test_unreadable_installed_copy(self) -> None:
+        self.copy_tree(self.repo / "skills" / "alpha", self.claude / "skills" / "alpha")
+        os.chmod(self.claude / "skills" / "alpha", 0)
+        finding = self.one(self.report(), "First-party skills", "alpha")
+        self.assertEqual(finding.severity, status.ATTENTION)
+        self.assertIn("incomplete", finding.message)
+
+
+class OwnershipAndCollisionTest(StatusTestCase):
+    def test_unmanaged_entries_have_unknown_ownership(self) -> None:
+        self.write(self.claude / "skills" / "mystery" / "SKILL.md")
+        self.write(self.claude / "agents" / "stranger.agent.md")
+        report = self.report()
+        unknown = self.one(report, "Other installed skills (not in this repo)", "ownership unknown")
+        self.assertIn("mystery", unknown.message)
+        agents = self.one(report, "Other installed agents (not in this repo)", "ownership unknown")
+        self.assertIn("stranger.agent.md", agents.message)
+
+    def test_native_registry_marks_externally_managed(self) -> None:
+        self.require_symlinks()
+        self.write(self.agents / "skills" / "vendor" / "SKILL.md")
+        self.write_json(self.agents / ".skill-lock.json", {"version": 3, "skills": {"vendor": {}, "listed": {}}})
+        (self.claude / "skills").mkdir(parents=True)
+        self.dir_link(self.agents / "skills" / "vendor", self.claude / "skills" / "vendor")
+        self.write(self.claude / "skills" / "listed" / "SKILL.md")
+        report = self.report()
+        section = "Other installed skills (not in this repo)"
+        self.assertIn("vendor", self.one(report, section, "externally managed").message)
+        self.assertIn("files not verified", self.one(report, section, "externally managed").message)
+        self.assertIn("listed", self.one(report, section, "listed in native lock").message)
+
+    def test_name_collision_with_native_lock_and_native_directory(self) -> None:
+        self.write(self.agents / "skills" / "alpha" / "SKILL.md")
+        self.write_json(self.agents / ".skill-lock.json", {"version": 3, "skills": {"alpha": {}}})
+        messages = [f.message for f in self.find(self.report(), "Name collisions", "alpha")]
+        self.assertTrue(any("native skills lock" in m for m in messages), messages)
+        self.assertTrue(any("same name exists" in m for m in messages), messages)
+
+    def test_case_only_name_difference_is_a_collision(self) -> None:
+        self.write(self.claude / "skills" / "Alpha" / "SKILL.md")
+        report = self.report()
+        exact = os.path.exists(self.claude / "skills" / "alpha")
+        if exact:  # case-insensitive filesystem: the path *is* the repo component's target
+            self.assertEqual(len(self.find(report, "First-party skills", "alpha")), 1)
+        else:
+            self.assertTrue(self.find(report, "Name collisions", "Alpha"))
+
+
+class RegistryAndThirdPartyTest(StatusTestCase):
+    def test_missing_registries_are_informational(self) -> None:
+        report = self.report()
+        for label in ("skills CLI lock", "plugin registry", "marketplace registry"):
+            finding = self.one(report, "Native registries and settings", label)
+            self.assertEqual(finding.severity, status.INFO)
+            self.assertIn("not present", finding.message)
+
+    def test_malformed_and_wrongly_shaped_registries(self) -> None:
+        self.write(self.agents / ".skill-lock.json", "{not json")
+        self.write_json(self.claude / "plugins" / "installed_plugins.json", {"plugins": []})
+        self.write(self.claude / "plugins" / "known_marketplaces.json", "[]")
+        self.write(self.claude / "settings.json", "﻿{broken")
+        report = self.report()
+        section = "Native registries and settings"
+        self.assertIn("malformed", self.one(report, section, "skills CLI lock").message)
+        self.assertIn("unexpected-shape", self.one(report, section, "plugin registry").message)
+        self.assertIn("unexpected-shape", self.one(report, section, "marketplace registry").message)
+        self.assertIn("malformed", self.one(report, section, "live settings").message)
+
+    def test_desired_versus_observed_third_party_state(self) -> None:
+        self.write_json(self.repo / "third-party" / "manifest.json", {
+            "skills": [{"name": "kept", "pinnedFolderHash": "aaa"},
+                       {"name": "moved", "pinnedFolderHash": "bbb"},
+                       {"name": "gone", "pinnedFolderHash": "ccc"}],
+            "plugins": {"p1@m": True, "p2@m": False},
+            "marketplaces": {"m": "org/m"},
+        })
+        self.write_json(self.agents / ".skill-lock.json", {"version": 3, "skills": {
+            "kept": {"skillFolderHash": "aaa"}, "moved": {"skillFolderHash": "zzz"}, "new": {}}})
+        self.write(self.agents / "skills" / "kept" / "SKILL.md")
+        self.write(self.agents / "skills" / "moved" / "SKILL.md")
+        self.write(self.agents / "skills" / "loose" / "SKILL.md")
+        self.write_json(self.claude / "plugins" / "installed_plugins.json", {"version": 2, "plugins": {"p1@m": [], "p3@x": []}})
+        self.write_json(self.claude / "plugins" / "known_marketplaces.json", {"m": {}, "x": {}})
+        self.write_json(self.claude / "settings.json", {"model": "claude-sonnet-5-5",
+                                                       "enabledPlugins": {"p1@m": True, "p3@x": True},
+                                                       "env": {"SECRET_TOKEN": "do-not-print"}})
+        report = self.report()
+        section = "Third-party (desired vs observed)"
+        self.assertIn("gone", self.one(report, section, "skills desired, not observed").message)
+        self.assertIn("moved", self.one(report, section, "skills at a different revision").message)
+        self.assertIn("new", self.one(report, section, "skills observed, not desired").message)
+        self.assertIn("new", self.one(report, section, "lock entries without a folder").message)
+        self.assertIn("loose", self.one(report, section, "native folders without a lock entry (ownership unknown)").message)
+        self.assertIn("p2@m", self.one(report, section, "plugins desired, not installed").message)
+        self.assertIn("p3@x", self.one(report, section, "plugins installed, not desired").message)
+        self.assertIn("p3@x", self.one(report, section, "plugin enabled state differs").message)
+        self.assertIn("x", self.one(report, section, "marketplaces known, not desired").message)
+        rendered = status.render(report)
+        self.assertNotIn("do-not-print", rendered)
+        self.assertNotIn("SECRET_TOKEN", rendered)
+
+
+class ModelDriftTest(StatusTestCase):
+    def test_default_model_and_agent_model_drift(self) -> None:
+        self.write_json(self.claude / "settings.json", {"model": "opus"})
+        self.write(self.claude / "agents" / "helper.md", "---\nname: helper\n---\nbody\n")
+        report = self.report()
+        self.assertIn("live settings opus", self.one(report, "Model configuration", "default model").message)
+        self.assertIn("no model line", self.one(report, "Model configuration", "helper.md").message)
+
+    def test_state_directory_inside_provider_directory(self) -> None:
+        paths = resolve_paths(str(self.repo), str(self.claude), str(self.agents), str(self.claude / "state"),
+                              environ={}, platform="linux", home=self.home)
+        report = status.build_status(paths)
+        self.assertEqual(self.one(report, "Native registries and settings", "state directory").severity,
+                         status.ATTENTION)
+
+
+class ReadOnlyStatusTest(StatusTestCase):
+    def test_status_leaves_every_fixture_byte_unchanged(self) -> None:
+        self.copy_tree(self.repo / "skills" / "alpha", self.claude / "skills" / "alpha")
+        self.write(self.claude / "skills" / "mystery" / "SKILL.md")
+        self.write_json(self.agents / ".skill-lock.json", {"version": 3, "skills": {"x": {"unknown": [1]}}})
+        self.write(self.claude / "settings.json", "{broken")
+        before = inventory(self.base)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = manage.main(["status", "--repo", str(self.repo), "--claude-dir", str(self.claude),
+                                "--agents-dir", str(self.agents), "--state-dir", str(self.state)])
+        self.assertEqual(code, 1)
+        self.assertEqual(before, inventory(self.base))
+        self.assertFalse(os.path.lexists(self.state))
+        self.assertIn("read-only", out.getvalue())
+
+    def test_exit_code_zero_when_nothing_needs_attention(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = manage.main(["status", "--repo", str(self.repo), "--claude-dir", str(self.claude),
+                                "--agents-dir", str(self.agents), "--state-dir", str(self.state)])
+        self.assertEqual(code, 0, out.getvalue())
+
+    def test_exit_code_two_for_invalid_repo(self) -> None:
+        with redirect_stdout(io.StringIO()):
+            code = manage.main(["status", "--repo", str(self.base / "not-a-repo"),
+                                "--claude-dir", str(self.claude), "--state-dir", str(self.state)])
+        self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

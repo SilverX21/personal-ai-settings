@@ -3,8 +3,11 @@
 Nuno's AI coding setup, centralized. Skills, agents, rules and project presets in one
 place, so a new machine is one clone and a new project is one command.
 
-**This repo is the source of truth.** `install.sh` symlinks it into `~/.claude` —
-editing a file here changes the live setup, and git sees every change.
+**This repo is the source of truth.** `install.sh --apply` symlinks it into `~/.claude` —
+editing a linked file here changes the live setup, and git sees every change. It only
+creates links where nothing exists yet; `python3 tools/manage.py status` shows what is
+actually installed. Architecture decisions: [`docs/adr/`](docs/adr/README.md) ·
+plan: [`docs/roadmap.md`](docs/roadmap.md).
 
 ---
 
@@ -23,8 +26,12 @@ presets/        drop-in bundles per stack (native files per tool)
 prompts/        one-off prompts that generate or update a project's AGENTS.md
 templates/      copy-ready CLAUDE.md / Cursor / Copilot adapters (symlinks to cursor/, copilot/)
 AGENTS.md       kernel condensation (Agents.md spec). Tool extras live in adapters.
+docs/           architecture decision records (adr/) and the roadmap
+tools/          read-only management tooling (manage.py status / doctor)
+tests/          isolated unit tests for tools/ and install.sh
+.github/        CI config for macOS, Linux and Windows (not yet run)
 .githooks/      versioned git hooks (cspell gate on staged Markdown)
-install.sh      wire this repo into ~/.claude
+install.sh      link this repo's skills and agents into ~/.claude (preview by default)
 use.sh          drop a preset into a project
 ```
 
@@ -33,9 +40,13 @@ use.sh          drop a preset into a project
 - [`prompts/`](prompts/README.md) — two prompts that write a project's `AGENTS.md`: `new-project.md` for empty repos, `ongoing-project.md` for repos with existing rules.
 - [`templates/`](templates/README.md) — thin per-tool adapters (`CLAUDE.md`, Cursor, Copilot) with copy commands; they only point to `AGENTS.md`.
 
-**Vendored vs referenced.** Only what I authored lives here in full. The 14 third-party
-skills and 20 plugins are recorded in `third-party/manifest.json` with their upstream
-repos and reinstalled by `install.sh` — no stale forks to maintain.
+**Vendored vs referenced.** Only what I authored lives here in full. Third-party skills
+and plugins are recorded in `third-party/manifest.json` (desired state) with their
+upstream repos — no stale forks to maintain. They are installed and updated with their
+native managers: the `skills` CLI (`npx skills …`) for skills, `/plugin` in Claude Code
+for plugins. Nothing in this repo writes `~/.agents/.skill-lock.json`
+([ADR 0004](docs/adr/0004-third-party-lifecycle.md)). `third-party/skill-lock.json` is
+a historical snapshot and is not read by any tooling.
 
 ---
 
@@ -44,13 +55,20 @@ repos and reinstalled by `install.sh` — no stale forks to maintain.
 ```sh
 git clone <this repo> ~/Projects/personal-ai-settings
 cd ~/Projects/personal-ai-settings
-./install.sh
+python3 tools/manage.py doctor   # prerequisites
+./install.sh                     # preview: prints what would happen, changes nothing
+./install.sh --apply             # create the missing links
 ```
 
-Symlinks `skills/` and `agents/` into `~/.claude`, restores the skill lock, points
-`core.hooksPath` at `.githooks`, and git-clones the third-party skills from the
-manifest. Idempotent; backs up anything real it would replace. `settings.json` is left
-alone — see `config/README.md`.
+`--apply` symlinks each skill in `skills/` and each agent in `agents/` into
+`~/.claude` (or `$CLAUDE_CONFIG_DIR`) **only where nothing exists yet**, and points
+`core.hooksPath` at `.githooks` if it is unset. Anything already there — a real
+directory, a file, a symlink pointing elsewhere, a dangling symlink — is reported as a
+conflict and left alone; the script exits 1. There is no adoption or replacement yet
+([ADR 0003](docs/adr/0003-installation-modes-and-unmanaged-components.md)). It never
+touches native lock files and never installs third-party components: install those
+with `npx skills` and `/plugin`, guided by `third-party/manifest.json`. `settings.json`
+is left alone — see `config/README.md`. The script is POSIX-only (Bash + symlinks).
 
 The hook spellchecks staged Markdown with cspell and blocks the commit on an unknown
 word. It uses `npx` when cspell is not installed, and skips itself when neither is
@@ -108,7 +126,8 @@ When you name a repo, update **additively**:
 | Change                                       | Do                                                                |
 | -------------------------------------------- | ----------------------------------------------------------------- |
 | Edit a rule or skill                         | Just edit it here — `~/.claude` is symlinked, `git diff` shows it |
-| Install/remove a third-party skill or plugin | `python3 third-party/refresh-manifest.py`, commit the diff        |
+| Install/remove a third-party skill or plugin | Use `npx skills` / `/plugin`, then `python3 third-party/refresh-manifest.py`, commit the diff |
+| Check installed state or drift               | `python3 tools/manage.py status` (read-only)                      |
 | Change settings.json                         | Copy it into `config/` by hand and note why in `config/README.md` |
 
 ---

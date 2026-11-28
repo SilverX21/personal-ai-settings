@@ -1,0 +1,188 @@
+"""Read-only filesystem inspection that never follows links.
+
+Every function here only calls lstat/readlink/scandir/open-for-read. Symlinks and
+Windows reparse points (junctions included) are reported, never traversed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import stat
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# Finder/Python noise that says nothing about a component's content.
+IGNORED_NAMES = frozenset({".DS_Store", "__pycache__"})
+MAX_TREE_ENTRIES = 20_000
+MAX_NORMALIZED_BYTES = 8 * 1024 * 1024
+_REPARSE_FLAG = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+
+
+@dataclass(frozen=True)
+class PathInfo:
+    kind: str  # missing | symlink | reparse | dir | file | other | unreadable
+    link_target: str | None = None
+    resolved: Path | None = None
+    target_exists: bool | None = None
+    error: str | None = None
+
+
+def _is_reparse(st: os.stat_result) -> bool:
+    return bool(getattr(st, "st_file_attributes", 0) & _REPARSE_FLAG)
+
+
+def inspect_path(path: Path) -> PathInfo:
+    try:
+        st = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return PathInfo("missing")
+    except OSError as exc:
+        return PathInfo("unreadable", error=f"{type(exc).__name__}: {exc.strerror or exc}")
+    if stat.S_ISLNK(st.st_mode):
+        try:
+            raw = os.readlink(path)
+        except OSError as exc:
+            return PathInfo("unreadable", error=f"readlink failed: {exc.strerror or exc}")
+        # realpath/exists may follow the link to read metadata; neither writes.
+        return PathInfo("symlink", link_target=str(raw), resolved=Path(os.path.realpath(path)),
+                        target_exists=os.path.exists(path))
+    if _is_reparse(st):
+        return PathInfo("reparse")
+    if stat.S_ISDIR(st.st_mode):
+        return PathInfo("dir")
+    if stat.S_ISREG(st.st_mode):
+        return PathInfo("file")
+    return PathInfo("other")
+
+
+def list_dir(path: Path) -> tuple[list[str], str | None]:
+    """Names directly inside path (one level, no recursion). Returns (names, error)."""
+    info = inspect_path(path)
+    if info.kind == "missing":
+        return [], None
+    if info.kind != "dir":
+        return [], f"not a plain directory ({info.kind})"
+    try:
+        return sorted(entry.name for entry in os.scandir(path)), None
+    except OSError as exc:
+        return [], f"{type(exc).__name__}: {exc.strerror or exc}"
+
+
+def file_signature(path: Path) -> tuple:
+    """('file', raw_sha256, newline_normalized_sha256) or ('unreadable', reason)."""
+    raw = hashlib.sha256()
+    normalized = hashlib.sha256()
+    size = 0
+    pending_cr = False
+    try:
+        with open(path, "rb") as handle:
+            while chunk := handle.read(65536):
+                raw.update(chunk)
+                size += len(chunk)
+                if size <= MAX_NORMALIZED_BYTES:
+                    data = (b"\r" if pending_cr else b"") + chunk
+                    pending_cr = data.endswith(b"\r")
+                    if pending_cr:
+                        data = data[:-1]
+                    normalized.update(data.replace(b"\r\n", b"\n"))
+            if pending_cr and size <= MAX_NORMALIZED_BYTES:
+                normalized.update(b"\r")
+    except OSError as exc:
+        return ("unreadable", type(exc).__name__)
+    norm = normalized.hexdigest() if size <= MAX_NORMALIZED_BYTES else None
+    return ("file", raw.hexdigest(), norm)
+
+
+@dataclass
+class TreeSignature:
+    entries: dict[str, tuple] = field(default_factory=dict)
+    truncated: bool = False
+
+
+def tree_signature(root: Path, limit: int = MAX_TREE_ENTRIES) -> TreeSignature:
+    """Signature of every entry under root. Links and reparse points are recorded, not entered."""
+    result = TreeSignature()
+    stack: list[tuple[Path, str]] = [(root, "")]
+    while stack:
+        directory, prefix = stack.pop()
+        try:
+            entries = sorted(os.scandir(directory), key=lambda e: e.name)
+        except OSError as exc:
+            result.entries[prefix or "."] = ("unreadable", type(exc).__name__)
+            continue
+        for entry in entries:
+            if entry.name in IGNORED_NAMES:
+                continue
+            if len(result.entries) >= limit:
+                result.truncated = True
+                return result
+            rel = f"{prefix}{entry.name}"
+            path = Path(entry.path)
+            info = inspect_path(path)
+            if info.kind == "symlink":
+                result.entries[rel] = ("link", info.link_target)
+            elif info.kind == "dir":
+                result.entries[rel] = ("dir",)
+                stack.append((path, rel + "/"))
+            elif info.kind == "file":
+                result.entries[rel] = file_signature(path)
+            else:
+                result.entries[rel] = (info.kind,)
+    return result
+
+
+@dataclass(frozen=True)
+class Comparison:
+    verdict: str  # identical | line-endings-only | divergent | incomplete
+    changed: tuple[str, ...] = ()
+    only_source: tuple[str, ...] = ()
+    only_installed: tuple[str, ...] = ()
+
+
+def _same(a: tuple, b: tuple) -> tuple[bool, bool]:
+    """(identical, identical-after-newline-normalization)."""
+    if a == b:
+        return True, True
+    if a[0] == "file" and b[0] == "file" and a[2] is not None and a[2] == b[2]:
+        return False, True
+    return False, False
+
+
+def compare_signatures(source: dict[str, tuple], installed: dict[str, tuple],
+                       truncated: bool = False) -> Comparison:
+    changed: list[str] = []
+    eol_only = False
+    for rel in sorted(source.keys() & installed.keys()):
+        exact, normalized = _same(source[rel], installed[rel])
+        if exact:
+            continue
+        if normalized:
+            eol_only = True
+        else:
+            changed.append(rel)
+    only_source = tuple(sorted(source.keys() - installed.keys()))
+    only_installed = tuple(sorted(installed.keys() - source.keys()))
+    unreadable = any(sig[0] == "unreadable" for sig in (*source.values(), *installed.values()))
+    if truncated or unreadable:
+        verdict = "incomplete"
+    elif changed or only_source or only_installed:
+        verdict = "divergent"
+    elif eol_only:
+        verdict = "line-endings-only"
+    else:
+        verdict = "identical"
+    return Comparison(verdict, tuple(changed), only_source, only_installed)
+
+
+def same_location(a: Path, b: Path) -> bool:
+    try:
+        return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+    except (OSError, ValueError):
+        return False
+
+
+def is_within(path: Path, directory: Path) -> bool:
+    real = Path(os.path.normcase(os.path.realpath(path)))
+    base = Path(os.path.normcase(os.path.realpath(directory)))
+    return real == base or base in real.parents
