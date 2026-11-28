@@ -12,10 +12,10 @@ editing a file here changes the live setup, and git sees every change.
 
 ```
 rules/          tool-agnostic kernel — communication, principles, workflow, review, handoff
-claude/         Claude Code adapter extras (model policy) + mods/ (my Claude Code mods)
+claude/         Claude Code adapter extras (model policy)
 cursor/         Cursor adapter extras shared across presets (pointer today)
 copilot/        Copilot adapter extras shared across presets (pointer today)
-skills/         skills I wrote or own outright (dotnet-master, neon-postgres, plan-master, travel-partner, ...)
+skills/         skills I wrote or own outright (dotnet-master, plan-master, travel-partner, ...)
 agents/         subagents I wrote (DocsExplorer, plan-* agents used by plan-master)
 config/         reference copies of settings.json / settings.local.json
 third-party/    manifest of everything installed from upstream — not vendored

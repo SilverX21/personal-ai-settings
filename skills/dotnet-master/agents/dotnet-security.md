@@ -9,7 +9,7 @@ description: >
   and more. READ-ONLY — never modifies code, only produces a detailed
   SECURITY-REPORT.md with findings, severity, and concrete fixes.
 tools: Read, Glob, Grep
-model: claude-sonnet-5
+model: claude-sonnet-5-5
 color: red
 skills:
   - dotnet-master:dotnet-master

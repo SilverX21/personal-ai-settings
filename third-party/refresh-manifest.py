@@ -17,7 +17,7 @@ HOME = pathlib.Path.home()
 OUT = pathlib.Path(__file__).parent / "manifest.json"
 
 # Vendored in this repo instead of listed here — see skills/ and rules/.
-VENDORED = {"dotnet-master", "neon-postgres"}
+VENDORED = {"dotnet-master"}
 
 
 def load(path, default):

@@ -1,7 +1,7 @@
 ---
 name: plan-docs
 description: Plans documentation updates for a change — which docs move, what decisions get recorded, and where. Use during planning, after the context brief exists.
-model: sonnet
+model: claude-sonnet-5-5
 tools:
   - Read
   - Grep

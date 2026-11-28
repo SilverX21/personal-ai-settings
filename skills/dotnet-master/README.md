@@ -78,23 +78,16 @@ skills:
 └──────────┘         └──────────┘
 ```
 
-| Agent                | Role                                                       | Access                              | Model             | Output               |
-| -------------------- | ---------------------------------------------------------- | ----------------------------------- | ----------------- | -------------------- |
-| `dotnet-architect`   | Designs structure, picks architecture, defines contracts   | Read + Write (plans/contracts only) | `claude-sonnet-5` | `PLAN.md`            |
-| `dotnet-implementer` | Turns the plan into production code                        | Full read/write/bash                | `claude-sonnet-5` | code                 |
-| `dotnet-tester`      | Unit + integration tests (xUnit, Testcontainers, Shouldly) | Full read/write/bash                | `claude-sonnet-5` | tests                |
-| `dotnet-reviewer`    | Correctness/perf/standards review                          | **Read-only**                       | `claude-sonnet-5` | `REVIEW.md`          |
-| `dotnet-security`    | Deep OWASP/secrets/authz review                            | **Read-only**                       | `claude-sonnet-5` | `SECURITY-REPORT.md` |
+| Agent                | Role                                                       | Access                              | Model               | Output               |
+| -------------------- | ---------------------------------------------------------- | ----------------------------------- | ------------------- | -------------------- |
+| `dotnet-architect`   | Designs structure, picks architecture, defines contracts   | Read + Write (plans/contracts only) | `claude-sonnet-5-5` | `PLAN.md`            |
+| `dotnet-implementer` | Turns the plan into production code                        | Full read/write/bash                | `claude-sonnet-5-5` | code                 |
+| `dotnet-tester`      | Unit + integration tests (xUnit, Testcontainers, Shouldly) | Full read/write/bash                | `claude-sonnet-5-5` | tests                |
+| `dotnet-reviewer`    | Correctness/perf/standards review                          | **Read-only**                       | `claude-sonnet-5-5` | `REVIEW.md`          |
+| `dotnet-security`    | Deep OWASP/secrets/authz review                            | **Read-only**                       | `claude-sonnet-5-5` | `SECURITY-REPORT.md` |
 
-> **Model field.** Accepts an alias (`sonnet`, `opus`, `haiku`, `fable`), a **full model
-> ID** (`claude-opus-5`, `claude-sonnet-5` — same values as the `--model` flag), or
-> `inherit`. Full IDs are used here so the choice is explicit and doesn't drift when an
-> alias is redefined. Approved vs opt-in: [`claude/model-policy.md`](../../claude/model-policy.md).
->
-> Claude Code subagents run on Anthropic models only, so Grok and the GPT variants cannot
-> be assigned here. That leaves `claude-sonnet-5` as the one approved-and-available model,
-> which is why all five agents share it. Do not switch them to an opt-in model without
-> being asked.
+> **Model.** All five agents use `claude-sonnet-5-5`. Approved models, opt-in models and
+> platform limits: [`claude/model-policy.md`](../../claude/model-policy.md).
 
 **Scoping rule for every agent:** work from the change set (`git diff --name-only`), not
 the repository. Never truncate a file list with `head` — a review that silently covers 50

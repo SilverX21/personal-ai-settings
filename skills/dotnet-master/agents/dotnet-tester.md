@@ -7,7 +7,7 @@ description: >
   AutoFixture, Testcontainers, and Shouldly. Tests behavior not implementation.
   Use for any .NET test writing or test review task.
 tools: Read, Write, Edit, Bash, Glob, Grep
-model: claude-sonnet-5
+model: claude-sonnet-5-5
 color: yellow
 skills:
   - dotnet-master:dotnet-master

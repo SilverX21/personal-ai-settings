@@ -23,7 +23,6 @@ Portable condensation, kept in sync by hand.
   line and proceed. Never assume silently.
 - **Push back** before complying if a request breaks these rules. Don't silently comply,
   don't silently ignore.
-- Stay positive. Problems are solvable. Direct *and* kind.
 - Technical work in English; user-facing copy in European Portuguese (never pt-BR).
   Never mix languages in one document.
 
