@@ -6,6 +6,7 @@ import io
 import os
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 import manage
 from aisettings import status
@@ -219,6 +220,16 @@ class ModelDriftTest(StatusTestCase):
         self.assertIn("live settings opus", self.one(report, "Model configuration", "default model").message)
         self.assertIn("no model line", self.one(report, "Model configuration", "helper.md").message)
 
+    def test_model_line_outside_front_matter_is_ignored(self) -> None:
+        self.write(self.claude / "agents" / "helper.md", "---\nname: helper\n---\nmodel: claude-opus-5-5\n")
+        report = self.report()
+        self.assertIn("no model line", self.one(report, "Model configuration", "helper.md").message)
+
+    def test_model_line_in_crlf_front_matter_matches_repo(self) -> None:
+        self.write(self.claude / "agents" / "helper.md",
+                   "---\r\nname: helper\r\nmodel: claude-sonnet-5-5\r\n---\r\nbody\r\n")
+        self.assertEqual(self.find(self.report(), "Model configuration", "helper.md"), [])
+
     def test_state_directory_inside_provider_directory(self) -> None:
         paths = resolve_paths(str(self.repo), str(self.claude), str(self.agents), str(self.claude / "state"),
                               environ={}, platform="linux", home=self.home)
@@ -255,6 +266,22 @@ class ReadOnlyStatusTest(StatusTestCase):
             code = manage.main(["status", "--repo", str(self.base / "not-a-repo"),
                                 "--claude-dir", str(self.claude), "--state-dir", str(self.state)])
         self.assertEqual(code, 2)
+
+
+class ShortenHomeTest(unittest.TestCase):
+    def shorten(self, text: str, home: str) -> str:
+        with mock.patch.object(manage.Path, "home", return_value=manage.Path(home)):
+            return manage._shorten_home(text)
+
+    def test_home_is_replaced_only_as_a_whole_path_component(self) -> None:
+        text = "/Users/a/.claude (/Users/ab/x) /Users/a"
+        self.assertEqual(self.shorten(text, "/Users/a"), "~/.claude (/Users/ab/x) ~")
+
+    def test_home_inside_a_longer_path_is_kept(self) -> None:
+        self.assertEqual(self.shorten("/Volumes/x/Users/a/y", "/Users/a"), "/Volumes/x/Users/a/y")
+
+    def test_root_home_is_never_shortened(self) -> None:
+        self.assertEqual(self.shorten("/etc/x", "/"), "/etc/x")
 
 
 if __name__ == "__main__":

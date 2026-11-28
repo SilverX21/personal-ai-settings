@@ -17,6 +17,7 @@ from .registries import (read_desired_third_party, read_installed_plugins, read_
 
 ATTENTION, INFO = "attention", "info"
 SAMPLE = 5
+_FRONT_MATTER_RE = re.compile(r"\A---\n(.*?)^---[ \t]*$", re.DOTALL | re.MULTILINE)
 _MODEL_RE = re.compile(r"^model:\s*(\S+)\s*$", re.MULTILINE)
 
 
@@ -239,11 +240,13 @@ def _third_party(report: StatusReport, lock) -> None:
 
 
 def _agent_model(path: Path) -> str | None:
+    """The `model:` value from the agent's YAML front matter; body text never counts."""
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
         return None
-    match = _MODEL_RE.search(text.replace("\r\n", "\n"))
+    front = _FRONT_MATTER_RE.match(text.replace("\r\n", "\n"))
+    match = _MODEL_RE.search(front.group(1)) if front else None
     return match.group(1) if match else None
 
 

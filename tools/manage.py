@@ -21,6 +21,7 @@ if sys.version_info < (3, 11):
 sys.dont_write_bytecode = True
 
 import argparse  # noqa: E402
+import re  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 from aisettings import doctor, status  # noqa: E402
@@ -30,7 +31,12 @@ from aisettings.config import resolve_paths  # noqa: E402
 def _shorten_home(text: str) -> str:
     """Show the home directory as ~ so output stays readable and safe to share."""
     home = str(Path.home())
-    return text.replace(home, "~") if len(home) > 1 else text
+    if len(home) <= 1:
+        return text
+    # Whole path component only: home /Users/a must not turn /Users/ab into ~b, and a
+    # path that merely contains /Users/a further in is someone else's directory.
+    pattern = r"(?<![^\s(\[\"'=,:])" + re.escape(home) + r"(?=[/\\\s)\]\"',;:]|$)"
+    return re.sub(pattern, "~", text)
 
 
 def build_parser() -> argparse.ArgumentParser:
