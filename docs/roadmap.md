@@ -10,7 +10,7 @@ architecture.
 | Phase | Name | Status | Depends on |
 |---|---|---|---|
 | 0 | Architecture governance (ADRs, this roadmap) | Implemented, pending owner review | — |
-| 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 46169772523, 2026-11-28). `install.sh` is POSIX-only and skipped on Windows | 0 |
+| 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 46169772523, 2026-11-28). `install.sh` is POSIX-only and skipped on Windows. Phase 1.1 hardening (link race, parent trust, git scope, diagnostic accuracy) passes locally; remote CI pending | 0 |
 | 2 | Validation orchestration and the freshness contract | Proposed | 1 |
 | 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | Proposed | 1 |
 | 4 | Live reconciliation, one component at a time | Proposed | 3 |
@@ -75,6 +75,9 @@ Discovering a new model never changes the default.
 | Hook implementation language | Phase 5 |
 | Fate of `third-party/skill-lock.json` (historical snapshot, unused) | Phase 3 |
 | Windows directory junction support | Deferred (ADR 0003) |
+| `install.sh --no-git-hooks` (opt out of the `core.hooksPath` side effect of `--apply`) | Proposal; owner decides |
+| Verify installed third-party files against their lock hash (needs the skills CLI hashing rules) | Phase 3 |
+| `third-party/refresh-manifest.py` honors `CLAUDE_CONFIG_DIR` | Third-party lifecycle work |
 
 ## Deferred (no demonstrated need yet)
 

@@ -61,7 +61,24 @@ with its install location, and reports:
   key of live settings);
 - model drift: repo reference default vs live default, and installed agent copies whose
   `model:` line differs from the repo or is missing;
-- registry availability and parse errors.
+- registry availability and parse errors;
+- relative `CLAUDE_CONFIG_DIR` or `PERSONAL_AI_SETTINGS_STATE_DIR` values, which are
+  ignored (the default is used instead); `doctor` reports them too.
+
+**Skill revisions.** `pinnedFolderHash` in the manifest is copied verbatim from the
+lock's `skillFolderHash` (`third-party/refresh-manifest.py`). In skills CLI 1.9.0 that
+value is either the upstream git tree SHA-1 of the skill folder (40 hex) or the CLI's own
+SHA-256 over file paths and LF-normalized contents (64 hex). Status compares values only
+when both have the same recognized format and the lock is version 3. A match means "same
+recorded upstream revision", not that the installed files are intact; a mismatch is drift
+at lock level; mixed, unrecognized or missing values are reported as unverified.
+
+**Plugin state.** Each plugin is explicitly enabled (`true`), explicitly disabled
+(`false`), unspecified (no entry), or unknown (settings unreadable or `enabledPlugins`
+not an object). Values other than `true`/`false` are reported, never coerced. A missing
+entry is not treated as disabled: Claude Code's default for it was not verified, and only
+user-scope settings (`settings.json` in the Claude directory) are read, not project,
+local or managed settings.
 
 Ownership is **never inferred**. Matching content, matching names or a symlink into
 this repo do not make a component repository-managed; without ownership records every
@@ -103,7 +120,44 @@ A missing optional or component-specific tool is reported without failing the co
   at 20,000 entries and report "comparison incomplete" beyond that.
 - Only targeted locations are listed (one level of the install and native directories);
   there is no broad scan of the home directory.
-- Malformed, oversized (>16 MiB) or wrongly shaped JSON is reported, never repaired.
+- Malformed, oversized (>16 MiB), too deeply nested or wrongly shaped JSON is reported,
+  never repaired. Parse errors give a position, never file content.
+- Files are opened only if they are regular files: on POSIX with `O_NONBLOCK` (a FIFO
+  cannot block the command) and `O_NOFOLLOW` where `lstat` already saw a file, then
+  checked with `fstat`. Registries and live settings may be symlinks, but only to a
+  regular file. Windows has neither flag; its named pipes are not filesystem entries.
+- Files over 64 MiB are not hashed; agent front matter is read from the first 1 MiB.
+- A comparison is "identical" only when every entry was read. Special files, reparse
+  points, entries that vanish mid-walk, unreadable or oversized files make it
+  "incomplete", even when both sides look the same.
+
+## Legacy installer
+
+`install.sh` (POSIX only) stays until Phase 3 replaces it. Preview is the default;
+`--apply` creates only missing links and never replaces, moves or removes anything.
+
+Filesystem trust assumptions:
+
+| Path | Trusted? | Behavior |
+|---|---|---|
+| Configuration root (`$CLAUDE_CONFIG_DIR`, else `~/.claude`) and its ancestors | Yes, as given | Symlinks and platform aliases (`/var` → `/private/var` on macOS) are followed. A dangling link or a non-directory at the root stops all linking. A missing root is created on `--apply`. |
+| `skills/`, `agents/` below the root | No | Must be real directories. A symlink (unexpected redirection), dangling link or file is a conflict, and that section is skipped. A missing one is created with plain `mkdir`. |
+| Each link destination | No | Created with `symlinkat(2)` relative to the parent opened `O_DIRECTORY \| O_NOFOLLOW`, through `python3 -I -S`. Anything that appears at the name, or a parent swapped for a link, is reported and left alone. |
+
+What this does not protect against: a writer that controls the root or its ancestors,
+or one that swaps them during the run; those are trusted. Without a `python3` that has
+`symlinkat` and `O_NOFOLLOW`, `--apply` stops before any change (exit 2), because no
+portable `ln` flag avoids linking *inside* a directory that appears at the destination
+(BSD `ln` has no `-T`). Preview needs only Bash.
+
+Git side effect of `--apply`: `core.hooksPath=.githooks` is written to this repo's own
+`.git/config` (`--local`), only when no value is set at any scope. A different local
+value, or any global or system value, is reported as a conflict and kept, because a
+local value would override it. `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`,
+`GIT_CONFIG` and `GIT_INDEX_FILE` are unset for these calls, so an inherited value cannot
+redirect the write. Missing git, an unreadable config or a failed write is reported as an
+error after the links, never silently skipped. A checkout whose `.git` is a file
+(worktree, submodule) is skipped.
 
 ## Tests
 
@@ -115,6 +169,7 @@ Every test runs against temporary fixtures with spaces and non-ASCII characters 
 paths; none touches the real home directory. Platform-specific tests skip with a reason
 when the capability is genuinely unavailable (for example, real junctions only exist on
 Windows; the legacy `install.sh` tests are POSIX-only). CI runs the suite on macOS,
-Linux and Windows × Python 3.11 and 3.15 (`.github/workflows/tests.yml`); all six jobs
-passed on 2026-11-28. On Windows the 13 `install.sh` tests and 2 POSIX-permission tests
-skip by design.
+Linux and Windows × Python 3.11 and 3.15 (`.github/workflows/tests.yml`). On Windows,
+the `install.sh` tests (POSIX-only), the POSIX-permission tests and the named-pipe tests
+(no FIFOs in the Windows filesystem) skip by design. Installer race tests are
+deterministic: shims on `PATH` change the filesystem right before `ln` or `python3` runs.

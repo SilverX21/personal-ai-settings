@@ -61,10 +61,12 @@ python3 tools/manage.py doctor   # prerequisites
 ```
 
 `--apply` symlinks each skill in `skills/` and each agent in `agents/` into
-`~/.claude` (or `$CLAUDE_CONFIG_DIR`) **only where nothing exists yet**, and points
-`core.hooksPath` at `.githooks` if it is unset. Anything already there — a real
-directory, a file, a symlink pointing elsewhere, a dangling symlink — is reported as a
-conflict and left alone; the script exits 1. There is no adoption or replacement yet
+`~/.claude` (or `$CLAUDE_CONFIG_DIR`) **only where nothing exists yet**, and sets this
+repo's local `core.hooksPath` to `.githooks` if no value is set at any scope. Anything
+already there — a real directory, a file, a symlink pointing elsewhere, a dangling
+symlink, a redirected `skills/` or `agents/` directory — is reported as a conflict and
+left alone; the script exits 1. `--apply` needs `python3` to create links safely
+(details: [`tools/README.md`](tools/README.md#legacy-installer)). There is no adoption or replacement yet
 ([ADR 0003](docs/adr/0003-installation-modes-and-unmanaged-components.md)). It never
 touches native lock files and never installs third-party components: install those
 with `npx skills` and `/plugin`, guided by `third-party/manifest.json`. `settings.json`
