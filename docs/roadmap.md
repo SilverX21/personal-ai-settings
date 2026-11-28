@@ -62,8 +62,10 @@ checkout produces working presets.
 
 ### Phase 9 — Model and convention checks
 
-Read-only checks for model IDs against `claude/model-policy.md`, agents without a
-`model:` line, and a periodic review of provider conventions against official docs.
+Read-only checks for model IDs against `claude/model-policy.md`, repository agents
+without a `model:` line, and a periodic review of provider conventions against official
+docs. Phase 1 `status` already reports installed agents whose `model:` is missing or
+differs from the repository copy.
 Discovering a new model never changes the default.
 
 ## Open decisions
