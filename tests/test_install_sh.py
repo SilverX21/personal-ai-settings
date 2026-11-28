@@ -42,11 +42,41 @@ class LegacyInstallerTest(TempTreeCase):
         })
         self.write(self.agents / "skills" / "native-entry" / "SKILL.md")
 
-    def run_installer(self, *args: str, claude_config_dir: str | None = None) -> subprocess.CompletedProcess:
+    def run_installer(self, *args: str, claude_config_dir: str | None = None, path: str | None = None,
+                      extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
         env = {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": claude_config_dir or str(self.claude),
-               "PATH": os.environ.get("PATH", ""), "LC_ALL": "C"}
+               "PATH": path or os.environ.get("PATH", ""), "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
+               **(extra_env or {})}
         return subprocess.run([BASH, str(self.repo / "install.sh"), *args], cwd=self.repo,
                               env=env, capture_output=True, text=True, timeout=60)
+
+    # Tools install.sh may call. A test PATH holds links to the real ones plus shims.
+    TOOLS = ("dirname", "basename", "readlink", "sed", "mkdir", "cat", "rmdir", "ln", "python3", "git")
+
+    def tool_path(self, shims: dict[str, str] | None = None, exclude: tuple[str, ...] = ()) -> str:
+        """A PATH directory with the real tools, minus `exclude`, with `shims` (sh bodies) in front.
+
+        Shims make race conditions deterministic: they change the filesystem right before
+        handing over to the real tool, at the exact moment a race would.
+        """
+        shims = shims or {}
+        bin_dir = self.base / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        for name in self.TOOLS:
+            real = shutil.which(name)
+            if name in exclude or name in shims or real is None:
+                continue
+            os.symlink(real, bin_dir / name)
+        for name, body in shims.items():
+            shim = bin_dir / name
+            shim.write_text(f'#!/bin/sh\nfor last; do :; done\n{body}\nexec "{shutil.which(name)}" "$@"\n')
+            shim.chmod(0o755)
+        return str(bin_dir)
+
+    def race_shims(self, action: str) -> dict[str, str]:
+        """Run `action` just before the link for skill `alpha` is created, by `ln` or `python3`."""
+        trigger = f'case "$last" in alpha|*/alpha) {action} ;; esac'
+        return {"ln": trigger, "python3": trigger}
 
     def snapshot(self) -> dict:
         return {"home": inventory(self.home), "repo": inventory(self.repo)}
@@ -149,6 +179,105 @@ class LegacyInstallerTest(TempTreeCase):
         self.assertTrue(alpha_lines, result.stdout)
         self.assertTrue(all("ok" in line and "conflict" not in line for line in alpha_lines), alpha_lines)
 
+    # --- races and parent directories -------------------------------------------
+
+    def test_destination_becoming_a_directory_never_gets_a_nested_link(self) -> None:
+        # `ln -s src dir` would create dir/alpha. The link must be made at the exact
+        # destination or not at all.
+        self.require_symlinks()
+        dest = self.claude / "skills" / "alpha"
+        path = self.tool_path(self.race_shims(f'mkdir -p "{dest}"'))
+        result = self.run_installer("--apply", path=path)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue(dest.is_dir() and not dest.is_symlink())
+        self.assertEqual(list(dest.iterdir()), [])
+        self.assertIn("conflict", result.stdout)
+        self.assertTrue((self.claude / "skills" / "beta").is_symlink())
+
+    def test_parent_swapped_for_a_symlink_during_run_is_not_followed(self) -> None:
+        self.require_symlinks()
+        elsewhere = self.base / "elsewhere"
+        elsewhere.mkdir()
+        parent = self.claude / "skills"
+        swap = f'[ -d "{parent}" ] && [ ! -L "{parent}" ] && rmdir "{parent}" && "{shutil.which("ln")}" -s "{elsewhere}" "{parent}"'
+        result = self.run_installer("--apply", path=self.tool_path(self.race_shims(swap)))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(list(elsewhere.iterdir()), [])
+        self.assertIn("parent directory changed", result.stdout)
+
+    def test_symlinked_skills_directory_is_reported_not_followed(self) -> None:
+        self.require_symlinks()
+        elsewhere = self.base / "elsewhere"
+        elsewhere.mkdir()
+        self.claude.mkdir()
+        self.dir_link(elsewhere, self.claude / "skills")
+        for args in ((), ("--apply",)):
+            with self.subTest(args=args):
+                result = self.run_installer(*args)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(list(elsewhere.iterdir()), [])
+                self.assertIn("unexpected redirection", result.stdout)
+        self.assertTrue((self.claude / "agents" / "helper.md").is_symlink())
+
+    def test_dangling_or_file_skills_parent_is_reported_and_other_sections_continue(self) -> None:
+        self.require_symlinks()
+        self.claude.mkdir()
+        parent = self.claude / "skills"
+        for make, expected in ((lambda: self.dir_link(self.base / "gone", parent), "dangling"),
+                               (lambda: self.write(parent, "not a directory\n"), "not a directory")):
+            with self.subTest(expected=expected):
+                make()
+                result = self.run_installer("--apply")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(expected, result.stdout)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertTrue((self.claude / "agents" / "helper.md").is_symlink())
+                self.assertIn("reported; nothing was replaced", result.stdout)
+                parent.unlink()
+
+    def test_configuration_root_that_is_not_a_directory_stops_all_links(self) -> None:
+        self.write(self.claude, "a file\n")
+        before = self.snapshot()
+        result = self.run_installer("--apply")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("not a directory", result.stdout)
+        self.assertEqual(before, self.snapshot())
+
+    def test_symlinked_configuration_root_is_trusted(self) -> None:
+        # The root may legitimately be a link (dotfiles, platform aliases like /var).
+        self.require_symlinks()
+        real_root = self.base / "real-claude"
+        real_root.mkdir()
+        alias = self.home / "claude-alias"
+        self.dir_link(real_root, alias)
+        result = self.run_installer("--apply", claude_config_dir=str(alias))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((real_root / "skills" / "alpha").is_symlink())
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignores directory permissions")
+    def test_unwritable_skills_directory_is_reported_without_aborting(self) -> None:
+        (self.claude / "skills").mkdir(parents=True)
+        os.chmod(self.claude / "skills", 0o555)
+        result = self.run_installer("--apply")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("could not create link", result.stdout)
+        self.assertEqual(list((self.claude / "skills").iterdir()), [])
+        self.assertTrue((self.claude / "agents" / "helper.md").is_symlink())
+
+    def test_apply_without_a_usable_python_stops_before_any_change(self) -> None:
+        before = self.snapshot()
+        path = self.tool_path({"python3": "exit 1"})
+        result = self.run_installer("--apply", path=path)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("python3", result.stderr)
+        # The shim directory is outside home and repo, so the snapshot ignores it.
+        self.assertEqual(before, self.snapshot())
+
+    def test_preview_does_not_need_python(self) -> None:
+        result = self.run_installer(path=self.tool_path(exclude=("python3",)))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("would link", result.stdout)
+
     # --- repo git hooks ---------------------------------------------------------
 
     def git_repo(self) -> list[str]:
@@ -189,6 +318,48 @@ class LegacyInstallerTest(TempTreeCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("already set to 'custom-hooks'", result.stdout)
         self.assertEqual(self.hooks_path(git), "custom-hooks")
+
+    def test_apply_ignores_inherited_git_variables_that_point_elsewhere(self) -> None:
+        git = self.git_repo()
+        other = self.base / "other-repo"
+        subprocess.run([git[0], "init", "-q", str(other)], env=self.git_env, check=True,
+                       capture_output=True, timeout=60)
+        other_config = other / ".git" / "config"
+        before = other_config.read_bytes()
+        stray = self.base / "stray.config"
+        result = self.run_installer("--apply", extra_env={"GIT_DIR": str(other / ".git"),
+                                                          "GIT_CONFIG": str(stray)})
+        self.assertIn(result.returncode, (0, 1), result.stdout + result.stderr)
+        self.assertEqual(before, other_config.read_bytes())
+        self.assertFalse(stray.exists())
+        self.assertEqual(self.hooks_path(git), ".githooks")
+
+    def test_hooks_path_set_globally_is_reported_not_overridden_locally(self) -> None:
+        git = self.git_repo()
+        self.write(self.home / ".gitconfig", "[core]\n\thooksPath = /global/hooks\n")
+        result = self.run_installer("--apply")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("outside this repo", result.stdout)
+        local = subprocess.run([*git, "config", "--local", "--get", "core.hooksPath"], env=self.git_env,
+                               capture_output=True, text=True, timeout=60)
+        self.assertEqual(local.stdout.strip(), "")
+
+    def test_unreadable_git_config_is_reported_and_not_written(self) -> None:
+        self.git_repo()
+        config = self.repo / ".git" / "config"
+        config.write_text("[core\nbroken", encoding="utf-8")
+        result = self.run_installer("--apply")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("could not read", result.stdout)
+        self.assertEqual(config.read_text(encoding="utf-8"), "[core\nbroken")
+        self.assertTrue((self.claude / "skills" / "alpha").is_symlink())
+
+    def test_missing_git_is_reported_after_links_are_made(self) -> None:
+        self.git_repo()
+        result = self.run_installer("--apply", path=self.tool_path(exclude=("git",)))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("git not found", result.stdout)
+        self.assertTrue((self.claude / "skills" / "alpha").is_symlink())
 
     # --- arguments --------------------------------------------------------------
 
