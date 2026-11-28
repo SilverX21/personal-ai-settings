@@ -36,14 +36,13 @@ Load the rule _before_ the work. Never read a whole epic file — grep the story
 1. Pick work from `docs/backlog/SUMMARY.md` — next unblocked `todo`, confirm, mark `wip`
 2. Unclear requirements → `/grill-me` before writing anything
 3. Follow `workflow.md`. Complex feature → plan first and confirm
-4. `/ponytail` — laziest solution that actually works
-5. **Backend:** `/dotnet-master` → `dotnet-architect` to plan
+4. **Backend:** `/dotnet-master` → `dotnet-architect` to plan
    **Frontend:** `/vercel-composition-patterns` to plan component architecture
-6. Write the code
-7. **Backend:** `dotnet-reviewer` + `dotnet-tester`; auth/payments/user data → `dotnet-security`
+5. Write the code
+6. **Backend:** `dotnet-reviewer` + `dotnet-tester`; auth/payments/user data → `dotnet-security`
    **Frontend:** `/vercel-react-best-practices` to review, `/impeccable` for UI polish
-8. Update story status in `SUMMARY.md` (status lives _only_ there)
-9. Hand off, don't commit
+7. Update story status in `SUMMARY.md` (status lives _only_ there)
+8. Hand off, don't commit
 
 ## Skills
 

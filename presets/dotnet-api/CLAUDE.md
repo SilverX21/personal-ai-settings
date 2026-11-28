@@ -34,11 +34,10 @@ Load the rule _before_ the work. `dotnet-master` is the single source of truth f
 1. Unclear requirements → `/grill-me`
 2. Follow `workflow.md`. Complex feature → `/dotnet-master` → `dotnet-architect`
    to plan, confirm with Nuno
-3. `/ponytail` — laziest solution that actually works
-4. Write the code
-5. `dotnet-reviewer` + `dotnet-tester`; anything touching auth, tokens, payments,
+3. Write the code
+4. `dotnet-reviewer` + `dotnet-tester`; anything touching auth, tokens, payments,
    user data, uploads or public endpoints → `dotnet-security` **before** handoff
-6. Hand off, don't commit
+5. Hand off, don't commit
 
 ## Skills
 

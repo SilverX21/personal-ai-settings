@@ -33,13 +33,12 @@ Load the rule _before_ the work, not after.
 
 1. Unclear scope or AC, **and** the answer would change code → `/grill-me`
 2. Follow `workflow.md`. Complex feature → plan first, confirm
-3. `/ponytail` — laziest solution that actually works
-4. Plan component architecture → `/vercel-composition-patterns`
-5. Write the code
-6. Review → `/vercel-react-best-practices`; auth, sessions, Server Actions, uploads,
+3. Plan component architecture → `/vercel-composition-patterns`
+4. Write the code
+5. Review → `/vercel-react-best-practices`; auth, sessions, Server Actions, uploads,
    headers or email → security review before handoff
-7. Visual pass **after it works** → `/impeccable`
-8. Hand off, don't commit
+6. Visual pass **after it works** → `/impeccable`
+7. Hand off, don't commit
 
 Reviews are risk-based. Skip the stack on comment/docs-only and tiny local fixes.
 

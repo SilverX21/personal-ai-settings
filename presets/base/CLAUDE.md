@@ -33,10 +33,9 @@ Load the rule _before_ the work, not after. Don't rely on memory alone.
 
 1. Unclear requirements → `/grill-me` before writing anything
 2. Follow `workflow.md` — plan (code + tests + docs), then implement
-3. `/ponytail` — the laziest solution that actually works
-4. Write the code
-5. Review per `code-review.md` (security pass included)
-6. Hand off, don't commit
+3. Write the code
+4. Review per `code-review.md` (security pass included)
+5. Hand off, don't commit
 
 ## Skills
 
