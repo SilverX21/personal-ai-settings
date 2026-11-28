@@ -1,0 +1,80 @@
+# Roadmap
+
+Safety first: nothing that can change a live installation ships before the tooling can
+prove ownership and undo the change. Accepted decisions live in [`adr/`](adr/README.md);
+everything below that is not marked done is a **proposal**, not established
+architecture.
+
+## Phases
+
+| Phase | Name | Status | Depends on |
+|---|---|---|---|
+| 0 | Architecture governance (ADRs, this roadmap) | Implemented, pending owner review | — |
+| 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented, pending owner review; CI not yet run (Windows and Linux unverified) | 0 |
+| 2 | Validation orchestration and the freshness contract | Proposed | 1 |
+| 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | Proposed | 1 |
+| 4 | Live reconciliation, one component at a time | Proposed | 3 |
+| 5 | Universal safety component (hook language decided first) | Proposed | Hook-language decision |
+| 6 | dotnet-master v1/v2 reconciliation and progressive disclosure | Proposed | Owner review of v1-only content |
+| 7 | plan-master self-contained (bundle its agents) | Proposed | 3 |
+| 8 | Presets without git symlinks (Windows) | Proposed | 3 |
+| 9 | Model and AI-convention checks | Proposed | 2 |
+
+### Phase 2 — Validation orchestration and freshness contract
+
+Repository-level runner that discovers each skill's own validators and freshness script
+and runs them, with no domain logic. Shared contract test cases enforce
+[ADR 0005](adr/0005-reference-freshness.md) without a shared runtime library. Includes
+standalone validation of each skill copied to a temporary directory.
+
+### Phase 3 — Ownership records and install lifecycle
+
+Ownership receipts with content hashes, selective install and uninstall in copy and
+symlink modes, explicit adoption, backups, restore, interruption recovery and
+concurrency control. Required before any tool may replace or remove an installed
+component.
+
+### Phase 4 — Live reconciliation
+
+Per-component owner decisions (version, mode), each with backup, verification and
+rollback. Unmanaged components stay reported until the owner classifies them.
+
+### Phase 5 — Universal safety component
+
+Independent component per [ADR 0006](adr/0006-safety-hooks.md). The implementation
+language must be decided first. Retired mods are not restored.
+
+### Phase 6 — dotnet-master reconciliation
+
+Section-by-section merge of v1 and v2 approved by the owner, with a smaller core
+`SKILL.md` and on-demand references. Live v1 stays untouched until then
+([ADR 0009](adr/0009-live-dotnet-master-v1-retained.md)).
+
+### Phase 7 — plan-master
+
+Bundle the `plan-*` agents inside the skill so it installs alone
+([ADR 0002](adr/0002-component-independence-and-domain-ownership.md)).
+
+### Phase 8 — Presets on Windows
+
+Replace git symlinks in `presets/` and `templates/` with an assembly step so a Windows
+checkout produces working presets.
+
+### Phase 9 — Model and convention checks
+
+Read-only checks for model IDs against `claude/model-policy.md`, agents without a
+`model:` line, and a periodic review of provider conventions against official docs.
+Discovering a new model never changes the default.
+
+## Open decisions
+
+| Decision | Needed before |
+|---|---|
+| Hook implementation language | Phase 5 |
+| Fate of `third-party/skill-lock.json` (historical snapshot, unused) | Phase 3 |
+| Windows directory junction support | Deferred (ADR 0003) |
+
+## Deferred (no demonstrated need yet)
+
+Per-component manifest files · NestJS preset · machine-readable validator output ·
+third-party update-review UI · semantic versioning for every skill.

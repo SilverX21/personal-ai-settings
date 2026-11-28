@@ -1,0 +1,36 @@
+# Architecture Decision Records
+
+Decisions about how this repository is built, installed and maintained. One file per
+decision (or per tightly related group), numbered in order. Numbers are never reused.
+
+## Status values
+
+| Status | Meaning |
+|---|---|
+| Accepted | Approved by the owner. Implementation must follow it. |
+| Proposed | Written down for review. Not binding until accepted. |
+| Deferred | Explicitly postponed until a demonstrated need exists. |
+| Superseded by NNNN | Replaced. Kept for history. |
+
+Only **Accepted** records describe established architecture. Proposals and deferred
+items live in [`../roadmap.md`](../roadmap.md) until the owner accepts them.
+
+## Format
+
+Each record has: Status · Context · Decision · Alternatives considered · Rationale ·
+Consequences. Keep it as short as the decision allows. Record the *why*; link to code
+instead of restating it.
+
+## Index
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-repository-audience.md) | Repository audience | Accepted |
+| [0002](0002-component-independence-and-domain-ownership.md) | Component independence and domain ownership | Accepted |
+| [0003](0003-installation-modes-and-unmanaged-components.md) | Installation modes and unmanaged components | Accepted |
+| [0004](0004-third-party-lifecycle.md) | Third-party lifecycle through native managers | Accepted |
+| [0005](0005-reference-freshness.md) | Reference freshness | Accepted |
+| [0006](0006-safety-hooks.md) | Universal and domain-specific safety hooks | Accepted (hook language open) |
+| [0007](0007-platform-support-and-ci.md) | Platform support and CI | Accepted |
+| [0008](0008-management-tooling.md) | Management tooling and state directory | Accepted |
+| [0009](0009-live-dotnet-master-v1-retained.md) | Live dotnet-master v1 retained until reconciliation | Accepted |
