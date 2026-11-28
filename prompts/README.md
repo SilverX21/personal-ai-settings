@@ -26,7 +26,7 @@ Both seed from the kernel in this repo's root `AGENTS.md`. Rules live in the ker
 ## How to run
 
 1. Open the target project in your AI tool (Claude Code, Codex, Cursor, etc.) at the repo root.
-2. Make sure the kernel is reachable: `/Users/nunoaraujo/Docs do Nuno/personal-ai-settings/AGENTS.md`. If the agent can't read it, it will ask you to paste it.
+2. Make sure the kernel is reachable: `$HOME/Docs do Nuno/personal-ai-settings/AGENTS.md`. If the agent can't read it, it will ask you to paste it.
 3. Paste the full contents of the chosen prompt file as your first message.
 4. Answer its questions.
    - `new-project`: it interviews you if the repo is empty.

@@ -31,7 +31,7 @@ The resulting instructions must be technology-agnostic at their core while accur
 
 Start from the personal kernel instead of regenerating shared rules from scratch.
 
-1. Read the kernel: `/Users/nunoaraujo/Docs do Nuno/personal-ai-settings/AGENTS.md`. If unreachable, ask the user to paste it.
+1. Read the kernel: `$HOME/Docs do Nuno/personal-ai-settings/AGENTS.md`. If unreachable, ask the user to paste it.
 2. Use the kernel as the base for the shared sections: Communication, Engineering principles (Phase 3 sections 5, 6, 11, 12), Workflow, Handoff, Code review, and the testing/documentation expectations (Phase 3 sections 9, 10).
 3. Add only project-specific content on top: overview, repository structure, documentation index, verified stack, security specifics, and project constraints.
 4. Do not weaken or silently drop a kernel rule. If a project fact conflicts with a kernel rule, report it and ask.

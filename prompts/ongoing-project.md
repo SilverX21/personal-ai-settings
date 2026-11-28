@@ -91,7 +91,7 @@ Ask for approval on conflicts and removals **before** moving on. Do not proceed 
 
 Use the personal kernel as the base for shared sections instead of regenerating them from scratch.
 
-1. Read the kernel: `/Users/nunoaraujo/Docs do Nuno/personal-ai-settings/AGENTS.md`. If unreachable, ask the user to paste it.
+1. Read the kernel: `$HOME/Docs do Nuno/personal-ai-settings/AGENTS.md`. If unreachable, ask the user to paste it.
 2. Compare the kernel against the Phase 0 inventory. For each kernel rule, mark it as: already present, missing, or conflicting with an existing rule.
 3. Add missing kernel rules. Never replace an existing project rule with a kernel rule silently. Report conflicts and ask.
 4. Use the kernel as the base for the shared sections: Communication, Engineering principles (Phase 3 sections 5, 6, 11, 12), Workflow, Handoff, Code review, and the testing/documentation expectations (Phase 3 sections 9, 10).
