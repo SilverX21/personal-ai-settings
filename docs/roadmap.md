@@ -11,7 +11,7 @@ architecture.
 |---|---|---|---|
 | 0 | Architecture governance (ADRs, this roadmap) | Implemented, pending owner review | — |
 | 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 46169772523, 2026-11-28). `install.sh` is POSIX-only and skipped on Windows. Phase 1.1 hardening (link race, parent trust, git scope, diagnostic accuracy) passes CI on all 6 jobs (run 46176609042, 2026-11-28); review fixes pass CI on all 6 jobs (run 48271874705, 2026-12-09) | 0 |
-| 2 | Validation orchestration and the freshness contract | Implemented locally, pending owner review and a remote CI run | 1 |
+| 2 | Validation orchestration and the freshness contract | Implemented, pending owner review; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 48287539335, 2026-12-09; the macOS 3.15 job was cancelled in the queue and passed on rerun) | 1 |
 | 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | Proposed | 1 |
 | 4 | Live reconciliation, one component at a time | Proposed | 3 |
 | 5 | Universal safety component (hook language decided first) | Proposed | Hook-language decision |
