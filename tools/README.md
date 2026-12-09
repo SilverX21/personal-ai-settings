@@ -75,7 +75,8 @@ at lock level; mixed, unrecognized or missing values are reported as unverified.
 
 **Plugin state.** Each plugin is explicitly enabled (`true`), explicitly disabled
 (`false`), unspecified (no entry), or unknown (settings unreadable or `enabledPlugins`
-not an object). Values other than `true`/`false` are reported, never coerced. A missing
+not an object). Values other than `true`/`false` are reported, never coerced; the plugin
+still counts as listed, only its enabled state is unknown. A missing
 entry is not treated as disabled: Claude Code's default for it was not verified, and only
 user-scope settings (`settings.json` in the Claude directory) are read, not project,
 local or managed settings.

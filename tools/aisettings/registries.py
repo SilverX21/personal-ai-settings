@@ -147,13 +147,24 @@ def read_known_marketplaces(path: Path) -> tuple[JsonDoc, set[str]]:
     return doc, set(doc.data) if doc.ok else set()
 
 
-def _plugin_values(raw: dict) -> tuple[dict[str, bool], tuple[str, ...]]:
-    """Explicit true/false values, and the names whose value is anything else.
+@dataclass(frozen=True)
+class PluginValues:
+    """Plugin name -> explicit true/false, plus the names whose value is anything else.
 
-    Never coerce: bool("false") is True.
+    Never coerce: bool("false") is True. A name with an invalid value is still listed;
+    only its enabled state is unknown.
     """
-    values = {k: v for k, v in raw.items() if isinstance(v, bool)}
-    return values, tuple(sorted(k for k in raw if k not in values))
+    explicit: dict[str, bool] = field(default_factory=dict)
+    invalid: tuple[str, ...] = ()
+
+    @classmethod
+    def from_raw(cls, raw: dict) -> PluginValues:
+        explicit = {k: v for k, v in raw.items() if isinstance(v, bool)}
+        return cls(explicit, tuple(sorted(k for k in raw if k not in explicit)))
+
+    @property
+    def names(self) -> set[str]:
+        return set(self.explicit) | set(self.invalid)
 
 
 @dataclass
@@ -167,8 +178,7 @@ class SettingsView:
     error: str | None
     model: str | None
     plugins_status: PluginsStatus
-    enabled_plugins: dict[str, bool]
-    invalid_plugins: tuple[str, ...] = ()
+    plugins: PluginValues = field(default_factory=PluginValues)
 
 
 def read_settings_view(path: Path) -> SettingsView:
@@ -176,25 +186,23 @@ def read_settings_view(path: Path) -> SettingsView:
     if not doc.ok:
         # A dangling link is "missing" with an error: something is configured but unreadable.
         state: PluginsStatus = "absent" if doc.status == "missing" and not doc.error else "unknown"
-        return SettingsView(doc.status, doc.error, None, state, {})
+        return SettingsView(doc.status, doc.error, None, state)
     model = doc.data.get("model")
     model = model if isinstance(model, str) else None
     if "enabledPlugins" not in doc.data:
-        return SettingsView(doc.status, doc.error, model, "absent", {})
+        return SettingsView(doc.status, doc.error, model, "absent")
     plugins = doc.data["enabledPlugins"]
     if not isinstance(plugins, dict):
-        return SettingsView(doc.status, doc.error, model, "invalid", {})
-    values, invalid = _plugin_values(plugins)
-    return SettingsView(doc.status, doc.error, model, "ok", values, invalid)
+        return SettingsView(doc.status, doc.error, model, "invalid")
+    return SettingsView(doc.status, doc.error, model, "ok", PluginValues.from_raw(plugins))
 
 
 @dataclass
 class DesiredThirdParty:
     doc: JsonDoc
     skills: dict[str, object]  # name -> pinned folder hash, as written (see folder_hash_kind)
-    plugins: dict[str, bool]
+    plugins: PluginValues
     marketplaces: set[str]
-    invalid_plugins: tuple[str, ...] = ()
 
 
 def _desired_shape_error(data: dict) -> str | None:
@@ -215,7 +223,7 @@ def read_desired_third_party(path: Path) -> DesiredThirdParty:
     if problem:
         doc = JsonDoc(doc.path, "unexpected-shape", error=problem)
     if not doc.ok:
-        return DesiredThirdParty(doc, {}, {}, set())
+        return DesiredThirdParty(doc, {}, PluginValues(), set())
     skills = {item["name"]: item.get("pinnedFolderHash") for item in doc.data.get("skills", [])}
-    plugins, invalid = _plugin_values(doc.data.get("plugins", {}))
-    return DesiredThirdParty(doc, skills, plugins, set(doc.data.get("marketplaces", {})), invalid)
+    plugins = PluginValues.from_raw(doc.data.get("plugins", {}))
+    return DesiredThirdParty(doc, skills, plugins, set(doc.data.get("marketplaces", {})))

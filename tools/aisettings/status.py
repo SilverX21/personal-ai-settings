@@ -12,9 +12,10 @@ from pathlib import Path
 
 from . import fsinspect as fs
 from .config import Paths, ignored_env_messages, state_dir_problem
-from .registries import (KNOWN_LOCK_VERSION, JsonDoc, SettingsView, SkillLock, compare_folder_hashes,
-                         folder_hash_kind, read_desired_third_party, read_installed_plugins, read_json_object,
-                         read_known_marketplaces, read_settings_view, read_skill_lock)
+from .registries import (KNOWN_LOCK_VERSION, JsonDoc, PluginValues, SettingsView, SkillLock,
+                         compare_folder_hashes, folder_hash_kind, read_desired_third_party,
+                         read_installed_plugins, read_json_object, read_known_marketplaces,
+                         read_settings_view, read_skill_lock)
 
 ATTENTION, INFO = "attention", "info"
 SAMPLE = 5
@@ -248,14 +249,14 @@ def _third_party(report: StatusReport, obs: Observed) -> None:
                        f"{len(unlocked)}: {_sample(unlocked)}")
     installed = obs.plugins
     if obs.plugins_doc.ok:
-        not_installed = sorted(set(desired.plugins) - installed)
-        not_desired = sorted(installed - set(desired.plugins))
+        not_installed = sorted(desired.plugins.names - installed)
+        not_desired = sorted(installed - desired.plugins.names)
         if not_installed:
             report.add(ATTENTION, section, "plugins desired, not installed", f"{len(not_installed)}: {_sample(not_installed)}")
         if not_desired:
             report.add(ATTENTION, section, "plugins installed, not desired", f"{len(not_desired)}: {_sample(not_desired)}")
     if desired.doc.ok:
-        _plugin_states(report, desired.plugins, desired.invalid_plugins, obs.settings)
+        _plugin_states(report, desired.plugins, obs.settings)
     markets = obs.marketplaces
     if obs.marketplaces_doc.ok:
         gap = sorted(desired.marketplaces - markets)
@@ -300,8 +301,7 @@ def _skill_revisions(report: StatusReport, pins: dict[str, object], lock: SkillL
                 report.add(severity, section, subject, f"{len(names)} ({label}{why}): {_sample(names)}")
 
 
-def _plugin_states(report: StatusReport, desired: dict[str, bool], desired_invalid: tuple[str, ...],
-                   live: SettingsView) -> None:
+def _plugin_states(report: StatusReport, wanted: PluginValues, live: SettingsView) -> None:
     """Explicit true/false on both sides, never defaulted. Only user-scope settings are read."""
     section = THIRD_PARTY_SECTION
     if live.plugins_status in ("unknown", "invalid"):
@@ -311,8 +311,8 @@ def _plugin_states(report: StatusReport, desired: dict[str, bool], desired_inval
             why = "'enabledPlugins' is not an object"
         report.add(ATTENTION, section, "plugin enabled state", f"unknown: live settings {why}")
         return
-    actual = live.enabled_plugins
-    invalid = sorted(set(desired_invalid) | set(live.invalid_plugins))
+    desired, actual = wanted.explicit, live.plugins.explicit
+    invalid = sorted(set(wanted.invalid) | set(live.plugins.invalid))
     differs = sorted(n for n in desired if n in actual and desired[n] != actual[n])
     unspecified = sorted(n for n in desired if n not in actual and n not in invalid)
     undesired = sorted(n for n in actual if n not in desired and n not in invalid)

@@ -292,6 +292,15 @@ class RegistryAndThirdPartyTest(StatusTestCase):
         self.assertIn("p@m", self.one(report, section, "plugin enabled values not true/false").message)
         self.assertEqual(self.find(report, section, "plugin enabled state differs"), [])
 
+    def test_desired_plugin_with_invalid_value_is_still_desired(self) -> None:
+        # A bad value makes the enabled state unknown, not the plugin undesired.
+        section = "Third-party (desired vs observed)"
+        self.write_json(self.claude / "plugins" / "installed_plugins.json", {"version": 2, "plugins": {"p@m": []}})
+        report = self.plugin_report({"p@m": "yes"}, {"enabledPlugins": {"p@m": True}})
+        self.assertEqual(self.find(report, section, "plugins installed, not desired"), [])
+        self.assertEqual(self.find(report, section, "plugins set in live settings, not desired"), [])
+        self.assertIn("p@m", self.one(report, section, "plugin enabled values not true/false").message)
+
     def test_unreadable_settings_make_plugin_state_unknown(self) -> None:
         section = "Third-party (desired vs observed)"
         for settings in ("{broken", {"enabledPlugins": ["p@m"]}, "dangling"):

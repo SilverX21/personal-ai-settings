@@ -86,8 +86,9 @@ class PluginValuesTest(TempTreeCase):
                                {"enabledPlugins": {"on@m": True, "off@m": False, "text@m": "false"}})
         view = reg.read_settings_view(path)
         self.assertEqual(view.plugins_status, "ok")
-        self.assertEqual(view.enabled_plugins, {"on@m": True, "off@m": False})
-        self.assertEqual(view.invalid_plugins, ("text@m",))
+        self.assertEqual(view.plugins.explicit, {"on@m": True, "off@m": False})
+        self.assertEqual(view.plugins.invalid, ("text@m",))
+        self.assertEqual(view.plugins.names, {"on@m", "off@m", "text@m"})
 
     def test_missing_key_wrong_type_and_unreadable_are_distinct(self) -> None:
         cases = [({"model": "x"}, "absent"), ({"enabledPlugins": []}, "invalid")]
