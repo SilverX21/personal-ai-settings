@@ -142,6 +142,24 @@ class TreeSignature:
     truncated: bool = False
 
 
+def _scan_names(directory: Path) -> list[str]:
+    """Sorted entry names, never through a link.
+
+    lstat said "directory", but it may have been swapped for a link since. Opening it
+    O_NOFOLLOW and scanning the open handle closes that window on POSIX. Windows has no
+    O_NOFOLLOW, so there the path is scanned as before.
+    """
+    if _NOFOLLOW and os.scandir in os.supports_fd:
+        fd = os.open(directory, os.O_RDONLY | _NOFOLLOW | getattr(os, "O_DIRECTORY", 0))
+        try:
+            with os.scandir(fd) as it:
+                return sorted(entry.name for entry in it)
+        finally:
+            os.close(fd)
+    with os.scandir(directory) as it:
+        return sorted(entry.name for entry in it)
+
+
 def tree_signature(root: Path, limit: int = MAX_TREE_ENTRIES) -> TreeSignature:
     """Signature of every entry under root. Links and reparse points are recorded, not entered."""
     result = TreeSignature()
@@ -149,18 +167,18 @@ def tree_signature(root: Path, limit: int = MAX_TREE_ENTRIES) -> TreeSignature:
     while stack:
         directory, prefix = stack.pop()
         try:
-            entries = sorted(os.scandir(directory), key=lambda e: e.name)
+            names = _scan_names(directory)
         except OSError as exc:
             result.entries[prefix or "."] = ("unreadable", type(exc).__name__)
             continue
-        for entry in entries:
-            if entry.name in IGNORED_NAMES:
+        for name in names:
+            if name in IGNORED_NAMES:
                 continue
             if len(result.entries) >= limit:
                 result.truncated = True
                 return result
-            rel = f"{prefix}{entry.name}"
-            path = Path(entry.path)
+            rel = f"{prefix}{name}"
+            path = directory / name
             info = inspect_path(path)
             if info.kind == "symlink":
                 result.entries[rel] = ("link", info.link_target)
