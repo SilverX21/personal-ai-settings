@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -21,27 +22,37 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'][^)]*[\"'])?\s*\)
 SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 # Captures the whole path token, so each distinct path is its own finding.
 MACHINE_PATH_RE = re.compile(r"""(?:/Users/|/home/)[A-Za-z0-9._-]+/[^\s`'"()<>\[\]]*|[A-Za-z]:\\Users\\[^\s`'"()<>\[\]]*""")
-BACKTICK_RE = re.compile(r"`([A-Za-z0-9][A-Za-z0-9_-]*)`")
+
+class Kind(StrEnum):
+    """Finding categories. An enum so a mistyped kind fails at import, not silently."""
+    MISSING_FILE = "missing-file"                # SKILL.md absent or unreadable
+    SKILL_MD = "skill-md"                        # SKILL.md frontmatter: missing, wrong name, no description
+    SYMLINK = "symlink"
+    BROKEN_LINK = "broken-link"
+    EXTERNAL_REFERENCE = "external-reference"
+    MACHINE_PATH = "machine-path"
+    ROOT_AGENT = "root-agent"
+
 
 # Architectural exceptions the owner knows about (roadmap; ADR 0002). Keyed by
 # (skill, kind, subject) so a *new* problem in the same skill is still a failure.
 KNOWN_EXCEPTIONS = {
-    ("plan-master", "root-agent", "plan-explorer"): "uses root agents/ (roadmap Phase 7)",
-    ("plan-master", "root-agent", "plan-code"): "uses root agents/ (roadmap Phase 7)",
-    ("plan-master", "root-agent", "plan-tests"): "uses root agents/ (roadmap Phase 7)",
-    ("plan-master", "root-agent", "plan-docs"): "uses root agents/ (roadmap Phase 7)",
-    ("travel-partner", "machine-path", "SKILL.md -> /Users/nunoaraujo/iCliGo/CLAUDE.md"):
+    ("plan-master", Kind.ROOT_AGENT, "plan-explorer"): "uses root agents/ (roadmap Phase 7)",
+    ("plan-master", Kind.ROOT_AGENT, "plan-code"): "uses root agents/ (roadmap Phase 7)",
+    ("plan-master", Kind.ROOT_AGENT, "plan-tests"): "uses root agents/ (roadmap Phase 7)",
+    ("plan-master", Kind.ROOT_AGENT, "plan-docs"): "uses root agents/ (roadmap Phase 7)",
+    ("travel-partner", Kind.MACHINE_PATH, "SKILL.md -> /Users/nunoaraujo/iCliGo/CLAUDE.md"):
         "intentional machine-specific dependency",
-    ("travel-partner", "machine-path", "SKILL.md -> /Users/nunoaraujo/iCliGo/"):
+    ("travel-partner", Kind.MACHINE_PATH, "SKILL.md -> /Users/nunoaraujo/iCliGo/"):
         "intentional machine-specific dependency (the same directory)",
-    ("dotnet-master", "external-reference", "README.md -> ../../claude/model-policy.md"):
+    ("dotnet-master", Kind.EXTERNAL_REFERENCE, "README.md -> ../../claude/model-policy.md"):
         "documentation link outside the skill (roadmap Phase 6)",
 }
 
 
 @dataclass(frozen=True)
 class Finding:
-    kind: str       # missing-file | symlink | broken-link | external-reference | machine-path | root-agent
+    kind: Kind
     subject: str    # stable key for known exceptions
     detail: str     # what the owner reads
     known: str | None = None  # reason when it is a recorded exception
@@ -91,19 +102,19 @@ def _is_inside(path: str, root: str) -> bool:
 def _check_skill_md(skill: Path) -> list[Finding]:
     skill_md = skill / "SKILL.md"
     if not skill_md.is_file():
-        return [Finding("missing-file", "SKILL.md", "missing SKILL.md")]
+        return [Finding(Kind.MISSING_FILE, "SKILL.md", "missing SKILL.md")]
     try:
         front = _frontmatter(skill_md.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as exc:
-        return [Finding("missing-file", "SKILL.md", f"SKILL.md unreadable: {exc}")]
+        return [Finding(Kind.MISSING_FILE, "SKILL.md", f"SKILL.md unreadable: {exc}")]
     if front is None:
-        return [Finding("missing-file", "SKILL.md", "SKILL.md has no YAML frontmatter")]
+        return [Finding(Kind.SKILL_MD, "SKILL.md", "SKILL.md has no YAML frontmatter")]
     findings = []
     if front.get("name") != skill.name:
-        findings.append(Finding("missing-file", "SKILL.md name",
+        findings.append(Finding(Kind.SKILL_MD, "SKILL.md name",
                                 f"SKILL.md name {front.get('name')!r} does not match directory {skill.name!r}"))
     if not front.get("description"):
-        findings.append(Finding("missing-file", "SKILL.md description", "SKILL.md has no description"))
+        findings.append(Finding(Kind.SKILL_MD, "SKILL.md description", "SKILL.md has no description"))
     return findings
 
 
@@ -119,9 +130,9 @@ def _check_symlinks(skill: Path) -> list[Finding]:
             rel = path.relative_to(skill).as_posix()
             target = os.path.realpath(path)
             if not os.path.lexists(target):
-                findings.append(Finding("symlink", rel, f"{rel}: dangling symlink -> {os.readlink(path)}"))
+                findings.append(Finding(Kind.SYMLINK, rel, f"{rel}: dangling symlink -> {os.readlink(path)}"))
             elif not _is_inside(target, root):
-                findings.append(Finding("symlink", rel, f"{rel}: symlink escapes the skill -> {os.readlink(path)}"))
+                findings.append(Finding(Kind.SYMLINK, rel, f"{rel}: symlink escapes the skill -> {os.readlink(path)}"))
     return findings
 
 
@@ -139,15 +150,15 @@ def _check_links(skill: Path) -> list[Finding]:
                     continue
                 subject = f"{rel} -> {raw.split('#', 1)[0]}"
                 if target.startswith("/"):
-                    findings.append(Finding("external-reference", subject,
+                    findings.append(Finding(Kind.EXTERNAL_REFERENCE, subject,
                                             f"{rel}:{number}: absolute link {raw}"))
                     continue
                 resolved = os.path.normpath(os.path.join(path.parent, target))
                 if not _is_inside(resolved, root):
-                    findings.append(Finding("external-reference", subject,
+                    findings.append(Finding(Kind.EXTERNAL_REFERENCE, subject,
                                             f"{rel}:{number}: link leaves the skill: {raw}"))
                 elif not os.path.exists(resolved):
-                    findings.append(Finding("broken-link", subject, f"{rel}:{number}: broken link {raw}"))
+                    findings.append(Finding(Kind.BROKEN_LINK, subject, f"{rel}:{number}: broken link {raw}"))
     return findings
 
 
@@ -161,7 +172,7 @@ def _check_machine_paths(skill: Path) -> list[Finding]:
                 token = match.group(0).rstrip(".,;:")
                 if token not in seen:  # a repeated path is one finding; a different path is another
                     seen.add(token)
-                    findings.append(Finding("machine-path", f"{rel} -> {token}",
+                    findings.append(Finding(Kind.MACHINE_PATH, f"{rel} -> {token}",
                                             f"{rel}:{number}: machine-specific path {token}"))
     return findings
 
@@ -170,16 +181,22 @@ def _check_root_agents(skill: Path, repo: Path) -> list[Finding]:
     root_agents = {p.stem for p in (repo / "agents").glob("*.md")} if (repo / "agents").is_dir() else set()
     bundled = {p.stem for p in (skill / "agents").glob("*.md")} if (skill / "agents").is_dir() else set()
     needed = root_agents - bundled
+    if not needed:
+        return []
+    # Whole names only: `helper` must not match `helper-agent`, `my-helper` or `helpers`.
+    names = "|".join(re.escape(n) for n in sorted(needed, key=len, reverse=True))
+    pattern = re.compile(rf"(?<![\w-])({names})(?![\w-])")
     findings = []
     seen: set[str] = set()
     for path, text in _text_files(skill):
         if path.suffix.lower() != ".md":
             continue
-        for name in BACKTICK_RE.findall(text):
-            if name in needed and name not in seen:
+        for match in pattern.finditer(text):
+            name = match.group(1)
+            if name not in seen:
                 seen.add(name)
                 rel = path.relative_to(skill).as_posix()
-                findings.append(Finding("root-agent", name,
+                findings.append(Finding(Kind.ROOT_AGENT, name,
                                         f"{rel}: uses `{name}`, defined in the repository's agents/ and not bundled"))
     return findings
 

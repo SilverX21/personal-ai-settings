@@ -13,6 +13,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from aisettings import standalone as checks
 from tests.support import REPO_ROOT, TempTreeCase
 
 MANAGE = REPO_ROOT / "tools" / "manage.py"
@@ -115,6 +116,63 @@ class StandaloneTest(TempTreeCase):
         result = self.standalone()
         self.assertEqual(result.returncode, 0)
         self.assertIn("SKIP", result.stdout)
+
+    def test_unquoted_root_agent_names_are_flagged_unless_bundled(self) -> None:
+        self.make_agent("helper-agent")
+        skill = self.make_skill("alpha", body="Launch helper-agent, then helper-agent again.\n")
+        result = self.standalone()
+        self.assertFlagged(result, "helper-agent")
+        self.assertEqual(result.stdout.count("uses `helper-agent`"), 1, result.stdout)  # one finding per name
+        self.write(skill / "agents" / "helper-agent.md", "---\nname: helper-agent\n---\nbody\n")
+        self.assertEqual(self.standalone().returncode, 0)
+
+    def test_root_agent_detection_matches_whole_names_only(self) -> None:
+        self.make_agent("helper")
+        self.make_skill("alpha", body="Use helper-agent, my-helper and helper_agent, but not the word helpers.\n")
+        self.assertEqual(self.standalone().returncode, 0)
+
+    def test_root_agent_names_next_to_punctuation_and_paths_are_found(self) -> None:
+        self.make_agent("helper")
+        skill = self.make_skill("alpha")
+        for text in ("(helper)", "helper.", "see agents/helper.md", "**helper**", "helper:"):
+            with self.subTest(text=text):
+                self.write(skill / "ref.md", f"{text}\n")
+                self.assertFlagged(self.standalone(), "helper")
+
+    # --- finding kinds (typed, so a typo cannot silently bypass a known exception)
+
+    def findings(self, skill: Path):
+        return checks.check_skill(skill, self.repo)
+
+    def test_skill_md_problems_have_their_own_kind(self) -> None:
+        skill = self.repo / "skills" / "alpha"
+        skill.mkdir(parents=True)
+        self.assertEqual({f.kind for f in self.findings(skill)}, {checks.Kind.MISSING_FILE})
+        self.write(skill / "SKILL.md", "no frontmatter\n")
+        self.assertEqual({f.kind for f in self.findings(skill)}, {checks.Kind.SKILL_MD})
+        self.write(skill / "SKILL.md", "---\nname: other\n---\n")
+        found = self.findings(skill)
+        self.assertEqual({f.kind for f in found}, {checks.Kind.SKILL_MD})
+        self.assertEqual(len(found), 2, found)  # name mismatch and missing description
+
+    def test_every_finding_kind_is_a_declared_kind(self) -> None:
+        self.make_agent("helper-agent")
+        skill = self.make_skill("alpha", body="Launch helper-agent. [x](missing.md) [y](../../out.md)\n/Users/bob/x\n")
+        found = self.findings(skill)
+        self.assertEqual({f.kind for f in found},
+                         {checks.Kind.ROOT_AGENT, checks.Kind.BROKEN_LINK,
+                          checks.Kind.EXTERNAL_REFERENCE, checks.Kind.MACHINE_PATH})
+        for finding in found:
+            self.assertIsInstance(finding.kind, checks.Kind)
+
+    def test_declared_kinds_are_the_documented_set(self) -> None:
+        self.assertEqual({k.value for k in checks.Kind},
+                         {"missing-file", "skill-md", "symlink", "broken-link", "external-reference",
+                          "machine-path", "root-agent"})
+
+    def test_known_exceptions_use_declared_kinds(self) -> None:
+        for _skill, kind, _subject in checks.KNOWN_EXCEPTIONS:
+            self.assertIsInstance(kind, checks.Kind)
 
     # --- known exceptions -------------------------------------------------------
 

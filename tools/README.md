@@ -155,7 +155,7 @@ Stale references are told apart from a pass by running the freshness script twic
 `--standalone` adds, for each skill: `SKILL.md` with a matching name and a description,
 links that stay inside the skill and resolve, no escaping or dangling symlinks, no
 machine-specific paths (`/Users/<name>/`, `/home/<name>/`, `C:\Users\`; each distinct path is its own finding), no dependency on
-repository-root agents that the skill does not bundle, and the skill's own validator
+repository-root agents that the skill does not bundle (matched as whole names, quoted or not), and the skill's own validator
 re-run on a copy in a temporary directory. Links inside fenced code blocks are ignored.
 Three recorded architectural exceptions (`KNOWN_EXCEPTIONS` in
 `tools/aisettings/standalone.py`) are reported as `WARN known exception`:
