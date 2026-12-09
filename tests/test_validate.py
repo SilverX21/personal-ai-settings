@@ -6,6 +6,7 @@ domain logic. Every test runs the command as a subprocess, like a user would.
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import subprocess
 import sys
@@ -49,6 +50,24 @@ class ValidateTest(TempTreeCase):
 
     def assertExit(self, result: subprocess.CompletedProcess, code: int) -> None:
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+
+    # --- options (one value instead of loose flags) ------------------------------
+
+    def test_options_are_one_frozen_value_with_cli_defaults(self) -> None:
+        options = validate_module.Options()
+        self.assertEqual((options.strict, options.standalone, options.as_of, options.timeout,
+                          options.require_complete),
+                         (False, False, None, validate_module.DEFAULT_TIMEOUT, False))
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            options.strict = True  # type: ignore[misc]
+
+    def test_run_validation_takes_options(self) -> None:
+        self.skill("alpha")
+        kinds = {c.kind for c in validate_module.run_validation(
+            self.repo, ["alpha"], validate_module.Options(standalone=True)).checks}
+        self.assertIn("standalone", kinds)
+        kinds = {c.kind for c in validate_module.run_validation(self.repo, ["alpha"]).checks}
+        self.assertNotIn("standalone", kinds)
 
     # --- result states --------------------------------------------------------
 

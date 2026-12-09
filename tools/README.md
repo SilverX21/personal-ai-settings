@@ -169,8 +169,9 @@ bundled in the skill, or appears in backticks in a `## Requirements` section of 
 not the distribution name (`yaml`, not `PyYAML`). Relative imports are skipped. Shell scripts are not checked:
 the commands they call cannot be found reliably. A `.py` file that does not parse is skipped; the skill's own
 validator or tests report it.
-Three recorded architectural exceptions (`KNOWN_EXCEPTIONS` in
-`tools/aisettings/standalone.py`) are reported as `WARN known exception`:
+Three recorded architectural exceptions (`tools/aisettings/known_exceptions.json`; each
+entry has `skill`, `kind`, `subject` and `reason`, and an unknown kind or missing field
+stops the tool at start) are reported as `WARN known exception`:
 `plan-master` (root `plan-*` agents), `travel-partner` (an intentional machine-specific
 path, two spellings of the same directory) and `dotnet-master` (a README link to `claude/model-policy.md`). A different
 problem in those skills still fails.

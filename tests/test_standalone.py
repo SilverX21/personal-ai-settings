@@ -7,6 +7,7 @@ same skill must still fail.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -220,6 +221,31 @@ class StandaloneTest(TempTreeCase):
             self.assertIsInstance(kind, checks.Kind)
 
     # --- known exceptions -------------------------------------------------------
+
+    def test_known_exceptions_live_in_a_data_file_not_in_code(self) -> None:
+        self.assertTrue(checks.EXCEPTIONS_FILE.is_file())
+        self.assertTrue(checks.KNOWN_EXCEPTIONS)
+        source = Path(checks.__file__).read_text(encoding="utf-8")
+        for skill in {skill for skill, _kind, _subject in checks.KNOWN_EXCEPTIONS}:
+            self.assertNotIn(skill, source)
+
+    def test_exceptions_file_with_an_unknown_kind_fails_fast(self) -> None:
+        path = self.write(self.repo / "exceptions.json", json.dumps(
+            [{"skill": "a", "kind": "no-such-kind", "subject": "s", "reason": "r"}]))
+        with self.assertRaises(ValueError):
+            checks.load_exceptions(path)
+
+    def test_exceptions_file_entry_without_a_reason_fails_fast(self) -> None:
+        path = self.write(self.repo / "exceptions.json", json.dumps(
+            [{"skill": "a", "kind": "root-agent", "subject": "s"}]))
+        with self.assertRaises(ValueError):
+            checks.load_exceptions(path)
+
+    def test_exceptions_file_loads_typed_keys(self) -> None:
+        path = self.write(self.repo / "exceptions.json", json.dumps(
+            [{"skill": "a", "kind": "root-agent", "subject": "s", "reason": "r"}]))
+        self.assertEqual(checks.load_exceptions(path), {("a", checks.Kind.ROOT_AGENT, "s"): "r"})
+
 
     def test_known_exceptions_are_reported_as_known_warnings(self) -> None:
         self.make_agent("plan-explorer")

@@ -80,9 +80,9 @@ def _run_validate(args) -> int:
             sys.stderr.write(f"unknown skill {args.skill!r}; choose one of: {', '.join(names)}\n")
             return 2
         names = [args.skill]
-    report = validate.run_validation(repo, names, strict=args.strict, standalone_mode=args.standalone,
-                                     as_of=args.as_of, timeout=args.timeout,
-                                     require_complete=args.require_validators)
+    options = validate.Options(strict=args.strict, standalone=args.standalone, as_of=args.as_of,
+                               timeout=args.timeout, require_complete=args.require_validators)
+    report = validate.run_validation(repo, names, options)
     print(_shorten_home(validate.render(report)))
     return 1 if report.failed else 0
 

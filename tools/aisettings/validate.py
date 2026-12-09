@@ -37,6 +37,16 @@ OUTPUT_LINES = 12
 
 
 @dataclass(frozen=True)
+class Options:
+    """How a run behaves: one value, so the settings travel together instead of as loose flags."""
+    strict: bool = False
+    standalone: bool = False
+    as_of: str | None = None
+    timeout: float = DEFAULT_TIMEOUT
+    require_complete: bool = False
+
+
+@dataclass(frozen=True)
 class Check:
     skill: str
     kind: str
@@ -127,23 +137,23 @@ def _execute(skill: str, kind: str, script: Path, cwd: Path, timeout: float, arg
     return Check(skill, kind, FAILED, failure.format(_exit_detail(code)), output, code)
 
 
-def _validator_check(skill: Path, timeout: float) -> Check:
+def _validator_check(skill: Path, options: Options) -> Check:
     script, why = _trusted_script(skill, VALIDATOR)
     if script is None:
         return Check(skill.name, "validator", UNAVAILABLE, why)
-    return _execute(skill.name, "validator", script, skill, timeout, passed=VALIDATOR)
+    return _execute(skill.name, "validator", script, skill, options.timeout, passed=VALIDATOR)
 
 
-def _freshness_check(skill: Path, timeout: float, strict: bool, as_of: str | None) -> Check:
+def _freshness_check(skill: Path, options: Options) -> Check:
     script, why = _trusted_script(skill, FRESHNESS)
     if script is None:
         return Check(skill.name, "freshness", UNAVAILABLE, why)
-    base = ("--as-of", as_of) if as_of else ()
+    base = ("--as-of", options.as_of) if options.as_of else ()
 
     def run(args: tuple[str, ...]) -> Check:
-        return _execute(skill.name, "freshness", script, skill, timeout, args, passed=FRESHNESS)
+        return _execute(skill.name, "freshness", script, skill, options.timeout, args, passed=FRESHNESS)
 
-    if strict:
+    if options.strict:
         return run((*base, "--strict"))
     default = run(base)
     if default.status != PASSED:
@@ -164,7 +174,7 @@ def _standalone_findings(skill: Path, repo: Path) -> list[Check]:
             else Check(skill.name, "standalone", FAILED, f.detail) for f in findings]
 
 
-def _standalone_validator(skill: Path, validator: Check, timeout: float) -> Check:
+def _standalone_validator(skill: Path, validator: Check, options: Options) -> Check:
     """Re-run the skill's validator on a lone copy, so a hidden dependency on the repository shows."""
     kind = "standalone-validator"
     if validator.status == UNAVAILABLE:
@@ -175,31 +185,29 @@ def _standalone_validator(skill: Path, validator: Check, timeout: float) -> Chec
         with tempfile.TemporaryDirectory(prefix="aisettings-standalone ") as tmp:
             copy = Path(tmp) / skill.name
             shutil.copytree(skill, copy, symlinks=True)
-            return _execute(skill.name, kind, copy / VALIDATOR, copy, timeout,
+            return _execute(skill.name, kind, copy / VALIDATOR, copy, options.timeout,
                             passed="validator passes on a lone copy",
                             failure="validator depends on the repository: {} on a lone copy")
     except OSError as exc:
         return Check(skill.name, kind, FAILED, f"could not copy the skill: {exc}")
 
 
-def _standalone_checks(skill: Path, repo: Path, validator: Check, timeout: float) -> list[Check]:
+def _standalone_checks(skill: Path, repo: Path, validator: Check, options: Options) -> list[Check]:
     if _escapes_skills_dir(skill):
         # Not scanned or copied: its content is not part of this repository.
         return [Check(skill.name, "standalone", FAILED, "skill directory is a symlink resolving outside skills/")]
-    return [*_standalone_findings(skill, repo), _standalone_validator(skill, validator, timeout)]
+    return [*_standalone_findings(skill, repo), _standalone_validator(skill, validator, options)]
 
 
-def run_validation(repo: Path, names: list[str], *, strict: bool = False, standalone_mode: bool = False,
-                   as_of: str | None = None, timeout: float = DEFAULT_TIMEOUT,
-                   require_complete: bool = False) -> Report:
-    report = Report(require_complete=require_complete)
+def run_validation(repo: Path, names: list[str], options: Options = Options()) -> Report:
+    report = Report(require_complete=options.require_complete)
     for name in names:
         skill = repo / "skills" / name
-        validator = _validator_check(skill, timeout)
+        validator = _validator_check(skill, options)
         report.checks.append(validator)
-        report.checks.append(_freshness_check(skill, timeout, strict, as_of))
-        if standalone_mode:
-            report.checks.extend(_standalone_checks(skill, repo, validator, timeout))
+        report.checks.append(_freshness_check(skill, options))
+        if options.standalone:
+            report.checks.extend(_standalone_checks(skill, repo, validator, options))
     return report
 
 

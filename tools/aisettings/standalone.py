@@ -9,6 +9,7 @@ must resolve inside the skill.
 from __future__ import annotations
 
 import ast
+import json
 import os
 import re
 import sys
@@ -39,20 +40,26 @@ class Kind(StrEnum):
     UNDECLARED_DEPENDENCY = "undeclared-dependency"  # non-stdlib Python import not in ## Requirements
 
 
-# Architectural exceptions the owner knows about (roadmap; ADR 0002). Keyed by
-# (skill, kind, subject) so a *new* problem in the same skill is still a failure.
-KNOWN_EXCEPTIONS = {
-    ("plan-master", Kind.ROOT_AGENT, "plan-explorer"): "uses root agents/ (roadmap Phase 7)",
-    ("plan-master", Kind.ROOT_AGENT, "plan-code"): "uses root agents/ (roadmap Phase 7)",
-    ("plan-master", Kind.ROOT_AGENT, "plan-tests"): "uses root agents/ (roadmap Phase 7)",
-    ("plan-master", Kind.ROOT_AGENT, "plan-docs"): "uses root agents/ (roadmap Phase 7)",
-    ("travel-partner", Kind.MACHINE_PATH, "SKILL.md -> /Users/nunoaraujo/iCliGo/CLAUDE.md"):
-        "intentional machine-specific dependency",
-    ("travel-partner", Kind.MACHINE_PATH, "SKILL.md -> /Users/nunoaraujo/iCliGo/"):
-        "intentional machine-specific dependency (the same directory)",
-    ("dotnet-master", Kind.EXTERNAL_REFERENCE, "README.md -> ../../claude/model-policy.md"):
-        "documentation link outside the skill (roadmap Phase 6)",
-}
+EXCEPTIONS_FILE = Path(__file__).with_name("known_exceptions.json")
+
+
+def load_exceptions(path: Path) -> dict[tuple[str, Kind, str], str]:
+    """Architectural exceptions the owner knows about (roadmap; ADR 0002), as data.
+
+    Keyed by (skill, kind, subject) so a *new* problem in the same skill is still a
+    failure. Kept out of the code so the tool holds no skill names. A malformed entry
+    or an unknown kind raises ValueError at import, never silently matches nothing."""
+    exceptions: dict[tuple[str, Kind, str], str] = {}
+    for entry in json.loads(path.read_text(encoding="utf-8")):
+        try:
+            key = (str(entry["skill"]), Kind(entry["kind"]), str(entry["subject"]))
+            exceptions[key] = str(entry["reason"])
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"{path}: entry needs skill, kind, subject and reason: {entry!r}") from exc
+    return exceptions
+
+
+KNOWN_EXCEPTIONS = load_exceptions(EXCEPTIONS_FILE)
 
 
 @dataclass(frozen=True)
