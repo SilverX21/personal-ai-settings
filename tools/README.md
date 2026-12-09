@@ -144,7 +144,7 @@ Filesystem trust assumptions:
 | Path | Trusted? | Behavior |
 |---|---|---|
 | Configuration root (`$CLAUDE_CONFIG_DIR`, else `~/.claude`) and its ancestors | Yes, as given | Symlinks and platform aliases (`/var` → `/private/var` on macOS) are followed. A dangling link or a non-directory at the root stops all linking. A missing root is created on `--apply`. |
-| `skills/`, `agents/` below the root | No | Must be real directories. A symlink (unexpected redirection), dangling link or file is a conflict, and that section is skipped. A missing one is created with plain `mkdir`. |
+| `skills/`, `agents/` below the root | No | Must be real directories. A symlink (unexpected redirection), dangling link or file is a conflict, and that section is skipped ([ADR 0011](../docs/adr/0011-symlinked-install-directories-are-conflicts.md)). A missing one is created with plain `mkdir`. |
 | Each link destination | No | Created with `symlinkat(2)` relative to the parent opened `O_DIRECTORY \| O_NOFOLLOW`, through `python3 -I -S`. Anything that appears at the name, or a parent swapped for a link, is reported and left alone. |
 
 What this does not protect against: a writer that controls the root or its ancestors,

@@ -40,3 +40,4 @@ instead of restating it.
 | [0008](0008-management-tooling.md) | Management tooling and state directory | Accepted |
 | [0009](0009-live-dotnet-master-v1-retained.md) | Live dotnet-master v1 retained until reconciliation | Accepted |
 | [0010](0010-python-for-legacy-installer-apply.md) | Python for legacy installer apply | Accepted |
+| [0011](0011-symlinked-install-directories-are-conflicts.md) | Symlinked skills/ and agents/ are conflicts | Accepted |
