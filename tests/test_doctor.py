@@ -136,7 +136,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(paths.claude, (self.home / ".claude").absolute())
         self.assertEqual(paths.ignored_claude_dir, "rel/claude")
         # The state variable is still ignored when relative, but only CLAUDE_CONFIG_DIR is
-        # diagnosed: that is the one the installer also reads (Phase 1.1 brief, section 6).
+        # diagnosed: that is the one the installer also reads (see tools/README.md).
         # resolve_paths makes paths absolute; on Windows "/home/user" gains a drive letter.
         self.assertEqual(paths.state, default_state_dir("linux", env, self.home).absolute())
         # An explicit option replaces the variable, so nothing was ignored.

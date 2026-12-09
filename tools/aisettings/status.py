@@ -369,14 +369,14 @@ def _models(report: StatusReport, obs: Observed) -> None:
         target = p.claude_agents / name
         if fs.inspect_path(target).kind != "file":
             continue
-        repo, live_agent = _agent_model(p.repo / "agents" / name), _agent_model(target)
-        if "unreadable" in (repo.state, live_agent.state):
+        repo_agent, live_agent = _agent_model(p.repo / "agents" / name), _agent_model(target)
+        if "unreadable" in (repo_agent.state, live_agent.state):
             report.add(ATTENTION, section, name, "model line not checked (unreadable or too large)")
-        elif live_agent.state == "absent" and repo.state == "set":
+        elif live_agent.state == "absent" and repo_agent.state == "set":
             report.add(ATTENTION, section, name, f"installed copy has no model line (inherits the session "
-                       f"model); repo pins {repo.value}")
-        elif live_agent.value != repo.value:
-            report.add(ATTENTION, section, name, f"installed {live_agent.value}, repo {repo.value}")
+                       f"model); repo pins {repo_agent.value}")
+        elif live_agent.value != repo_agent.value:
+            report.add(ATTENTION, section, name, f"installed {live_agent.value}, repo {repo_agent.value}")
 
 
 def _registries(report: StatusReport, obs: Observed) -> None:

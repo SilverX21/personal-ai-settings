@@ -85,7 +85,7 @@ def resolve_paths(repo: str | None = None, claude: str | None = None, agents: st
                                             or default_state_dir(platform, environ, home))
     # An explicit option replaces the variable, so the variable was not ignored.
     raw_claude = environ.get(CLAUDE_DIR_ENV)
-    ignored = raw_claude if not claude and raw_claude and not os.path.isabs(raw_claude) else None
+    ignored = raw_claude if raw_claude and not claude and _absolute_env(environ, CLAUDE_DIR_ENV) is None else None
     return Paths(repo=repo_path.absolute(), claude=claude_path.absolute(), agents=agents_path.absolute(),
                  state=state_path.absolute(), ignored_claude_dir=ignored)
 
