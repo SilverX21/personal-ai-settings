@@ -122,6 +122,7 @@ python3 tools/manage.py validate                       # every skill
 python3 tools/manage.py validate aws-master            # one skill
 python3 tools/manage.py validate --strict              # stale references fail
 python3 tools/manage.py validate --standalone          # also check each skill as a lone copy
+python3 tools/manage.py validate --require-validators  # skipped or unavailable checks fail (exit 1)
 python3 tools/manage.py validate --as-of 2026-12-09 --timeout 30
 ```
 
@@ -148,6 +149,10 @@ timeout stops the script's own process; a grandchild it spawned may outlive it.
 | `FAIL` | exit other than 0, a timeout, a script that would not start, or a standalone finding |
 | `SKIP` | not run because a prerequisite check did not pass or does not exist |
 | `UNAVAILABLE` | the skill has no such script. Never reported as a pass; the summary says the run is incomplete |
+
+By default an incomplete run still exits 0, so a script cannot tell it from a full pass.
+`--require-validators` makes any `SKIP` or `UNAVAILABLE` check exit 1, for CI that must
+not pass when checks did not run. Stale-reference warnings do not count as incomplete.
 
 Stale references are told apart from a pass by running the freshness script twice
 (default, then `--strict`), using only the contract's exit codes.

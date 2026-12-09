@@ -72,11 +72,17 @@ def _frontmatter(text: str) -> dict[str, str] | None:
     return None
 
 
-def _text_files(skill: Path):
+def _walk(skill: Path):
+    """Yield (dirpath, dirnames, filenames) without following symlinks, skipping SKIP_DIRS, sorted."""
     for dirpath, dirnames, filenames in os.walk(skill, followlinks=False):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
-        for name in sorted(filenames):
-            path = Path(dirpath) / name
+        yield Path(dirpath), dirnames, sorted(filenames)
+
+
+def _text_files(skill: Path):
+    for dirpath, _dirs, filenames in _walk(skill):
+        for name in filenames:
+            path = dirpath / name
             if path.suffix.lower() in TEXT_SUFFIXES and not path.is_symlink():
                 try:
                     yield path, path.read_text(encoding="utf-8")
@@ -121,10 +127,9 @@ def _check_skill_md(skill: Path) -> list[Finding]:
 def _check_symlinks(skill: Path) -> list[Finding]:
     findings = []
     root = os.path.realpath(skill)
-    for dirpath, dirnames, filenames in os.walk(skill, followlinks=False):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+    for dirpath, dirnames, filenames in _walk(skill):
         for name in sorted(dirnames + filenames):
-            path = Path(dirpath) / name
+            path = dirpath / name
             if not path.is_symlink():
                 continue
             rel = path.relative_to(skill).as_posix()

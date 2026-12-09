@@ -67,6 +67,31 @@ class ValidateTest(TempTreeCase):
             self.assertNotIn("PASS", line)
         self.assertIn("incomplete", result.stdout.lower())
 
+    def test_require_validators_fails_when_a_check_is_unavailable(self) -> None:
+        self.skill("alpha", validator=None, freshness=PASS)
+        result = self.validate("--require-validators")
+        self.assertExit(result, 1)
+        self.assertIn("incomplete", result.stdout.lower())
+        self.assertIn("FAILED", result.stdout)
+
+    def test_require_validators_fails_when_a_check_is_skipped(self) -> None:
+        self.skill("alpha", validator=None, freshness=PASS)
+        result = self.validate("--require-validators", "--standalone")
+        self.assertExit(result, 1)
+        self.assertIn("SKIP", result.stdout)
+
+    def test_require_validators_passes_when_everything_ran(self) -> None:
+        self.skill("alpha")
+        self.assertExit(self.validate("--require-validators", "--standalone"), 0)
+
+    def test_require_validators_does_not_turn_a_stale_warning_into_a_failure(self) -> None:
+        self.skill("alpha", freshness=STALE)
+        self.assertExit(self.validate("--require-validators"), 0)
+
+    def test_incomplete_still_exits_0_without_the_flag(self) -> None:
+        self.skill("alpha", validator=None, freshness=PASS)
+        self.assertExit(self.validate(), 0)
+
     def test_failed_validator_exits_1_and_shows_its_output(self) -> None:
         self.skill("alpha", validator=FAIL)
         result = self.validate()

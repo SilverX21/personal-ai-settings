@@ -3,13 +3,14 @@
 
     python3 tools/manage.py status [--repo DIR] [--claude-dir DIR] [--agents-dir DIR] [--state-dir DIR]
     python3 tools/manage.py doctor [same options]
-    python3 tools/manage.py validate [SKILL] [--repo DIR] [--strict] [--standalone] [--as-of DATE] [--timeout SECONDS]
+    python3 tools/manage.py validate [SKILL] [--repo DIR] [--strict] [--standalone] [--require-validators] [--as-of DATE] [--timeout SECONDS]
 
 Exit codes:
     status    0 nothing needs attention · 1 at least one item needs attention · 2 usage error
     doctor    0 all required prerequisites present · 1 a required prerequisite is missing · 2 usage error
     validate  0 no failed check (warnings, skipped and unavailable checks do not fail) ·
-              1 at least one failed check · 2 usage error
+              1 at least one failed check, or any skipped/unavailable check with
+              --require-validators · 2 usage error
 """
 
 import sys
@@ -80,7 +81,8 @@ def _run_validate(args) -> int:
             return 2
         names = [args.skill]
     report = validate.run_validation(repo, names, strict=args.strict, standalone_mode=args.standalone,
-                                     as_of=args.as_of, timeout=args.timeout)
+                                     as_of=args.as_of, timeout=args.timeout,
+                                     require_complete=args.require_validators)
     print(_shorten_home(validate.render(report)))
     return 1 if report.failed else 0
 
@@ -102,6 +104,8 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--strict", action="store_true", help="stale references fail instead of warn")
     check.add_argument("--standalone", action="store_true",
                        help="also check each skill as a lone copy (links, symlinks, paths, validator)")
+    check.add_argument("--require-validators", action="store_true",
+                       help="fail when any check is skipped or unavailable (default: reported, exit 0)")
     check.add_argument("--as-of", type=_iso_date, help="evaluate freshness as of YYYY-MM-DD (default: today)")
     check.add_argument("--timeout", type=_positive_seconds, default=validate.DEFAULT_TIMEOUT,
                        help="seconds allowed per script (default: %(default)g)")

@@ -44,17 +44,18 @@ class Check:
 @dataclass
 class Report:
     checks: list[Check] = field(default_factory=list)
+    require_complete: bool = False  # an incomplete run then counts as failed
 
     def count(self, status: str) -> int:
         return sum(c.status == status for c in self.checks)
 
     @property
-    def failed(self) -> bool:
-        return self.count(FAILED) > 0
-
-    @property
     def incomplete(self) -> bool:
         return self.count(UNAVAILABLE) + self.count(SKIPPED) > 0
+
+    @property
+    def failed(self) -> bool:
+        return self.count(FAILED) > 0 or (self.require_complete and self.incomplete)
 
 
 def discover_skills(repo: Path) -> list[str]:
@@ -108,16 +109,22 @@ def _exit_detail(code: int) -> str:
     return "usage or runtime error (exit 2)" if code == 2 else f"exit {code}"
 
 
+def _execute(skill: str, kind: str, script: Path, cwd: Path, timeout: float, args: tuple[str, ...] = (),
+             *, passed: str, failed: str = "") -> Check:
+    """Run one script and map its outcome: exit 0 passes, any other exit or a problem fails."""
+    code, output, problem = _run(script, cwd, timeout, args)
+    if problem:
+        return Check(skill, kind, FAILED, problem)
+    if code == 0:
+        return Check(skill, kind, PASSED, passed)
+    return Check(skill, kind, FAILED, f"{failed}{_exit_detail(code)}", output)
+
+
 def _validator_check(skill: Path, timeout: float) -> Check:
     script, why = _trusted_script(skill, VALIDATOR)
     if script is None:
         return Check(skill.name, "validator", UNAVAILABLE, why)
-    code, output, problem = _run(script, skill, timeout)
-    if problem:
-        return Check(skill.name, "validator", FAILED, problem)
-    if code == 0:
-        return Check(skill.name, "validator", PASSED, VALIDATOR)
-    return Check(skill.name, "validator", FAILED, _exit_detail(code), output)
+    return _execute(skill.name, "validator", script, skill, timeout, passed=VALIDATOR)
 
 
 def _freshness_check(skill: Path, timeout: float, strict: bool, as_of: str | None) -> Check:
@@ -125,68 +132,56 @@ def _freshness_check(skill: Path, timeout: float, strict: bool, as_of: str | Non
     if script is None:
         return Check(skill.name, "freshness", UNAVAILABLE, why)
     base = ("--as-of", as_of) if as_of else ()
-    args = (*base, "--strict") if strict else base
-    code, output, problem = _run(script, skill, timeout, args)
-    if problem:
-        return Check(skill.name, "freshness", FAILED, problem)
-    if code != 0:
-        return Check(skill.name, "freshness", FAILED, _exit_detail(code), output)
     if strict:
-        return Check(skill.name, "freshness", PASSED, FRESHNESS)
+        return _execute(skill.name, "freshness", script, skill, timeout, (*base, "--strict"), passed=FRESHNESS)
+    default = _execute(skill.name, "freshness", script, skill, timeout, base, passed=FRESHNESS)
+    if default.status != PASSED:
+        return default
     # Default mode cannot tell "fresh" from "stale but only a warning" by exit code, so
     # ask the script again in strict mode. Contract-only; no output parsing.
-    warnings = output  # the default run's text names the stale files as warnings
-    code, output, problem = _run(script, skill, timeout, (*base, "--strict"))
-    if problem:
-        return Check(skill.name, "freshness", FAILED, problem)
-    if code == 0:
-        return Check(skill.name, "freshness", PASSED, FRESHNESS)
-    if code == 1:
-        return Check(skill.name, "freshness", WARNING, "stale references (--strict would fail)", warnings)
-    return Check(skill.name, "freshness", FAILED, _exit_detail(code), output)
+    strict_run = _execute(skill.name, "freshness", script, skill, timeout, (*base, "--strict"), passed=FRESHNESS)
+    if strict_run.status == FAILED and strict_run.detail == _exit_detail(1):
+        return Check(skill.name, "freshness", WARNING, "stale references (--strict would fail)", default.output)
+    return strict_run
+
+
+def _standalone_findings(skill: Path, repo: Path) -> list[Check]:
+    findings = standalone.check_skill(skill, repo)
+    if not findings:
+        return [Check(skill.name, "standalone", PASSED, "self-contained")]
+    return [Check(skill.name, "standalone", WARNING, f"known exception: {f.detail} ({f.known})") if f.known
+            else Check(skill.name, "standalone", FAILED, f.detail) for f in findings]
+
+
+def _standalone_validator(skill: Path, validator: Check, timeout: float) -> Check:
+    """Re-run the skill's validator on a lone copy, so a hidden dependency on the repository shows."""
+    kind = "standalone-validator"
+    if validator.status == UNAVAILABLE:
+        return Check(skill.name, kind, SKIPPED, "no validator to run")
+    if validator.status != PASSED:
+        return Check(skill.name, kind, SKIPPED, "validator does not pass in the repository")
+    try:
+        with tempfile.TemporaryDirectory(prefix="aisettings-standalone ") as tmp:
+            copy = Path(tmp) / skill.name
+            shutil.copytree(skill, copy, symlinks=True)
+            return _execute(skill.name, kind, copy / VALIDATOR, copy, timeout,
+                            passed="validator passes on a lone copy",
+                            failed="validator depends on the repository: ")
+    except OSError as exc:
+        return Check(skill.name, kind, FAILED, f"could not copy the skill: {exc}")
 
 
 def _standalone_checks(skill: Path, repo: Path, validator: Check, timeout: float) -> list[Check]:
     if _escapes_skills_dir(skill):
         # Not scanned or copied: its content is not part of this repository.
         return [Check(skill.name, "standalone", FAILED, "skill directory is a symlink resolving outside skills/")]
-    checks = []
-    findings = standalone.check_skill(skill, repo)
-    for finding in findings:
-        if finding.known:
-            checks.append(Check(skill.name, "standalone", WARNING, f"known exception: {finding.detail} ({finding.known})"))
-        else:
-            checks.append(Check(skill.name, "standalone", FAILED, finding.detail))
-    if not findings:
-        checks.append(Check(skill.name, "standalone", PASSED, "self-contained"))
-
-    if validator.status == UNAVAILABLE:
-        checks.append(Check(skill.name, "standalone-validator", SKIPPED, "no validator to run"))
-        return checks
-    if validator.status != PASSED:
-        checks.append(Check(skill.name, "standalone-validator", SKIPPED, "validator does not pass in the repository"))
-        return checks
-    try:
-        with tempfile.TemporaryDirectory(prefix="aisettings-standalone ") as tmp:
-            copy = Path(tmp) / skill.name
-            shutil.copytree(skill, copy, symlinks=True)
-            code, output, problem = _run(copy / VALIDATOR, copy, timeout)
-    except OSError as exc:
-        checks.append(Check(skill.name, "standalone-validator", FAILED, f"could not copy the skill: {exc}"))
-        return checks
-    if problem:
-        checks.append(Check(skill.name, "standalone-validator", FAILED, problem))
-    elif code == 0:
-        checks.append(Check(skill.name, "standalone-validator", PASSED, "validator passes on a lone copy"))
-    else:
-        checks.append(Check(skill.name, "standalone-validator", FAILED,
-                            f"validator depends on the repository: {_exit_detail(code)} on a lone copy", output))
-    return checks
+    return [*_standalone_findings(skill, repo), _standalone_validator(skill, validator, timeout)]
 
 
 def run_validation(repo: Path, names: list[str], *, strict: bool = False, standalone_mode: bool = False,
-                   as_of: str | None = None, timeout: float = DEFAULT_TIMEOUT) -> Report:
-    report = Report()
+                   as_of: str | None = None, timeout: float = DEFAULT_TIMEOUT,
+                   require_complete: bool = False) -> Report:
+    report = Report(require_complete=require_complete)
     for name in names:
         skill = repo / "skills" / name
         validator = _validator_check(skill, timeout)
@@ -207,7 +202,7 @@ def render(report: Report) -> str:
     lines.append(f"Summary: {counts}")
     if report.incomplete:
         lines.append("Validation is incomplete: some checks did not run (skipped or unavailable). "
-                     "That is not a pass.")
+                     "That is not a pass." + (" Failed: --require-validators." if report.require_complete else ""))
     if report.failed:
         lines.append("Result: FAILED")
     return "\n".join(lines)
