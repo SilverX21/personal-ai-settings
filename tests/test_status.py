@@ -228,11 +228,15 @@ class RegistryAndThirdPartyTest(StatusTestCase):
     def test_hash_mismatch_is_drift_only_when_formats_are_comparable(self) -> None:
         section = "Third-party (desired vs observed)"
         report = self.third_party({"tree": "a" * 40, "mixed": "a" * 40, "odd": "zzz", "nopin": None,
-                                   "nohash": "a" * 40},
+                                   "nohash": "a" * 40, "content": "d" * 64},
                                   {"tree": {"skillFolderHash": "b" * 40}, "mixed": {"skillFolderHash": "c" * 64},
                                    "odd": {"skillFolderHash": "zzz"}, "nopin": {"skillFolderHash": "a" * 40},
-                                   "nohash": {"skillFolderHash": ""}})
-        self.assertEqual(self.one(report, section, "skills at a different revision").message.split(": ")[-1], "tree")
+                                   "nohash": {"skillFolderHash": ""}, "content": {"skillFolderHash": "d" * 64}})
+        different = self.one(report, section, "skills at a different revision").message
+        self.assertEqual(different.split(": ")[-1], "tree")
+        # The reader must know which kind of identifier matched or differed.
+        self.assertIn("git tree SHA-1", different)
+        self.assertIn("content SHA-256", self.one(report, section, "skills at the pinned revision").message)
         unverified = self.one(report, section, "skill hashes not comparable (unverified)").message
         self.assertIn("mixed", unverified)
         self.assertIn("odd", unverified)

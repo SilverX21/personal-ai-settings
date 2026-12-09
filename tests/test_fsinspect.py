@@ -153,6 +153,24 @@ class TreeComparisonTest(TempTreeCase):
             self.assertEqual(fs.file_signature(a / "SKILL.md"), ("too-large",))
             self.assertEqual(self.compare(a, b).verdict, "incomplete")
 
+    @unittest.skipUnless(hasattr(os, "O_NOFOLLOW"), "Windows has no O_NOFOLLOW; see tools/README.md")
+    def test_directory_swapped_for_a_link_mid_walk_is_not_entered(self) -> None:
+        # lstat saw a directory, then it became a link before the walk opened it.
+        self.require_symlinks()
+        outside = self.write(self.base / "outside" / "big.md").parent
+        tree = self.write(self.base / "tree" / "SKILL.md").parent
+        self.dir_link(outside, tree / "swapped")
+        real_inspect = fs.inspect_path
+
+        def stale_lstat(path):
+            return fs.PathInfo("dir") if Path(path).name == "swapped" else real_inspect(path)
+
+        with mock.patch.object(fs, "inspect_path", side_effect=stale_lstat):
+            entries = fs.tree_signature(tree).entries
+        self.assertNotIn("swapped/big.md", entries)
+        self.assertEqual(entries["swapped/"][0], "unreadable")
+        self.assertEqual(fs.compare_signatures(entries, entries).verdict, "incomplete")
+
     def test_links_inside_trees_are_recorded_not_followed(self) -> None:
         self.require_symlinks()
         outside = self.write(self.base / "outside" / "big.md").parent

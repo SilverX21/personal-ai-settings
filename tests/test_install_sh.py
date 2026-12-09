@@ -74,7 +74,12 @@ class LegacyInstallerTest(TempTreeCase):
         return str(bin_dir)
 
     def race_shims(self, action: str) -> dict[str, str]:
-        """Run `action` just before the link for skill `alpha` is created, by `ln` or `python3`."""
+        """Run `action` just before the link for skill `alpha` is created.
+
+        install.sh creates links through `python3`. `ln` is shimmed too on purpose: it is
+        how the pre-symlinkat installer made links, so a regression to `ln -s` still
+        hits the race and fails these tests.
+        """
         trigger = f'case "$last" in alpha|*/alpha) {action} ;; esac'
         return {"ln": trigger, "python3": trigger}
 
@@ -353,6 +358,27 @@ class LegacyInstallerTest(TempTreeCase):
         self.assertIn("could not read", result.stdout)
         self.assertEqual(config.read_text(encoding="utf-8"), "[core\nbroken")
         self.assertTrue((self.claude / "skills" / "alpha").is_symlink())
+
+    def test_checkout_without_a_git_directory_is_skipped_safely(self) -> None:
+        # No .git at all, or a .git *file* (worktree, submodule) whose real git dir is
+        # elsewhere: the script must not touch any git config and must say why.
+        git = shutil.which("git")
+        if git is None:
+            self.skipTest("git not found on PATH")
+        elsewhere = self.base / "real-git-dir"
+        subprocess.run([git, "init", "-q", "--bare", str(elsewhere)], check=True, capture_output=True,
+                       env={"HOME": str(self.home), "PATH": os.environ.get("PATH", ""), "GIT_CONFIG_NOSYSTEM": "1"},
+                       timeout=60)
+        config_before = (elsewhere / "config").read_bytes()
+        for setup in ("no .git", ".git file"):
+            with self.subTest(setup=setup):
+                if setup == ".git file":
+                    self.write(self.repo / ".git", f"gitdir: {elsewhere}\n")
+                for args in ((), ("--apply",)):
+                    result = self.run_installer(*args)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("core.hooksPath not checked", result.stdout)
+                self.assertEqual(config_before, (elsewhere / "config").read_bytes())
 
     def test_missing_git_is_reported_after_links_are_made(self) -> None:
         self.git_repo()
