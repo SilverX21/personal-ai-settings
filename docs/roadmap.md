@@ -11,7 +11,7 @@ architecture.
 |---|---|---|---|
 | 0 | Architecture governance (ADRs, this roadmap) | Implemented, pending owner review | — |
 | 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 46169772523, 2026-11-28). `install.sh` is POSIX-only and skipped on Windows. Phase 1.1 hardening (link race, parent trust, git scope, diagnostic accuracy) passes CI on all 6 jobs (run 46176609042, 2026-11-28); review fixes pass CI on all 6 jobs (run 48271874705, 2026-12-09) | 0 |
-| 2 | Validation orchestration and the freshness contract | Implemented, pending owner review; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 48287539335, 2026-12-09; the macOS 3.15 job was cancelled in the queue and passed on rerun) | 1 |
+| 2 | Validation orchestration and the freshness contract | Implemented, pending owner review; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 48287539335, 2026-12-09; the macOS 3.15 job was cancelled in the queue and passed on rerun); the latest commits (`--require-validators`, review fixes) pass CI on all 6 jobs (run 48299801289, 2026-12-09) | 1 |
 | 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | Proposed | 1 |
 | 4 | Live reconciliation, one component at a time | Proposed | 3 |
 | 5 | Universal safety component (hook language decided first) | Proposed | Hook-language decision |
@@ -27,7 +27,7 @@ and runs them, with no domain logic. Shared contract test cases enforce
 [ADR 0005](adr/0005-reference-freshness.md) without a shared runtime library. Includes
 standalone validation of each skill copied to a temporary directory.
 
-Delivered: `manage.py validate [SKILL] [--strict] [--standalone] [--as-of] [--timeout]`,
+Delivered: `manage.py validate [SKILL] [--strict] [--standalone] [--require-validators] [--as-of] [--timeout]`,
 the ADR 0005 freshness contract in all three scripts with shared contract tests, Azure
 NestJS coverage in its validator, and a CI step. `--changed` is deferred: with six
 skills that validate in about a second, a Git baseline (untracked files, multi-component
