@@ -8,8 +8,8 @@
 Exit codes:
     status    0 nothing needs attention · 1 at least one item needs attention · 2 usage error
     doctor    0 all required prerequisites present · 1 a required prerequisite is missing · 2 usage error
-    validate  0 no failed check (warnings, skipped and unavailable checks do not fail) ·
-              1 at least one failed check, or any skipped/unavailable check with
+    validate  0 no failed check (by default warnings, skipped and unavailable checks do not
+              fail) · 1 at least one failed check, or any skipped or unavailable check with
               --require-validators · 2 usage error
 """
 

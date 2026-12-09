@@ -170,8 +170,8 @@ problem in those skills still fails.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | No check failed. Warnings, skipped and unavailable checks do not fail the command |
-| 1 | At least one check failed |
+| 0 | No check failed. By default, warnings, skipped and unavailable checks do not fail the command |
+| 1 | At least one check failed, or (with `--require-validators`) any check was skipped or unavailable |
 | 2 | Usage error (unknown skill, bad option, no skills found) |
 
 Not implemented: `--changed` (deferred, see the roadmap) and model-policy checks (Phase 9).

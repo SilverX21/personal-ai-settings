@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 from tests.support import REPO_ROOT, TempTreeCase, inventory
+from tools.aisettings import validate as validate_module
 
 MANAGE = REPO_ROOT / "tools" / "manage.py"
 
@@ -22,6 +23,10 @@ CRASH = "print('boom')\nraise SystemExit(2)\n"
 HANG = "import time\ntime.sleep(60)\n"
 # Passes normally; stale (exit 1) only under --strict: the freshness contract.
 STALE = "import sys\nsys.exit(1 if '--strict' in sys.argv else 0)\n"
+# Passes inside skills/<name>/, fails once the skill is copied somewhere else.
+REPO_BOUND = ("import sys\n"
+              "from pathlib import Path\n"
+              "sys.exit(0 if Path(__file__).resolve().parents[2].name == 'skills' else 1)\n")
 NEEDS_DATE = ("import sys\n"
               "a = sys.argv\n"
               "ok = '--as-of' in a and a[a.index('--as-of') + 1] == '2026-12-09'\n"
@@ -71,14 +76,34 @@ class ValidateTest(TempTreeCase):
         self.skill("alpha", validator=None, freshness=PASS)
         result = self.validate("--require-validators")
         self.assertExit(result, 1)
-        self.assertIn("incomplete", result.stdout.lower())
-        self.assertIn("FAILED", result.stdout)
+        lines = result.stdout.splitlines()
+        self.assertIn("Result: FAILED", lines)
+        self.assertTrue(any("Failed: --require-validators" in ln for ln in lines), result.stdout)
 
-    def test_require_validators_fails_when_a_check_is_skipped(self) -> None:
+    def test_require_validators_names_the_skipped_standalone_check(self) -> None:
         self.skill("alpha", validator=None, freshness=PASS)
         result = self.validate("--require-validators", "--standalone")
         self.assertExit(result, 1)
-        self.assertIn("SKIP", result.stdout)
+        self.assertTrue(any(ln.startswith("SKIP") and "standalone-validator" in ln
+                            for ln in result.stdout.splitlines()), result.stdout)
+
+    def test_a_skipped_check_alone_fails_a_report_that_requires_completeness(self) -> None:
+        # Through the CLI a SKIP always comes with an UNAVAILABLE or FAILED check, so the
+        # skipped half of the gate is only isolable on the report itself.
+        checks = [validate_module.Check("alpha", "standalone-validator", validate_module.SKIPPED, "x")]
+        self.assertTrue(validate_module.Report(checks, require_complete=True).failed)
+        self.assertFalse(validate_module.Report(checks).failed)
+
+    def test_require_validators_with_strict_still_fails_on_stale_references(self) -> None:
+        self.skill("alpha", freshness=STALE)
+        self.assertExit(self.validate("--require-validators", "--strict"), 1)
+        self.assertExit(self.validate("--require-validators"), 0)
+
+    def test_standalone_validator_failure_says_it_depends_on_the_repository(self) -> None:
+        self.skill("alpha", validator=REPO_BOUND)
+        result = self.validate("--standalone")
+        self.assertExit(result, 1)
+        self.assertIn("validator depends on the repository: exit 1 on a lone copy", result.stdout)
 
     def test_require_validators_passes_when_everything_ran(self) -> None:
         self.skill("alpha")

@@ -1,4 +1,4 @@
-"""Read-only validation orchestrator (Phase 2).
+"""Read-only validation orchestrator.
 
 Runs each first-party skill's own validator and freshness script and aggregates the
 outcomes. It holds no domain rules: those stay in the skills (ADR 0002). It only runs
@@ -9,6 +9,10 @@ Conventions (a skill may omit either script; the omission is reported, never pas
     scripts/validate_skill.py        exit 0 valid · 1 invalid · other = error
     hooks/reference-freshness.py     ADR 0005 contract: exit 0 ok · 1 errors (or stale with
                                      --strict) · 2 usage/runtime; accepts --strict, --as-of
+
+Skipped and unavailable checks make a run incomplete. That still exits 0 unless the caller
+asks for completeness (`require_complete`, CLI `--require-validators`), so a script can opt in
+to treating an incomplete run as a failure.
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ class Check:
     status: str
     detail: str = ""
     output: tuple[str, ...] = ()
+    code: int | None = None  # the script's exit code, when it ran to completion
 
 
 @dataclass
@@ -110,14 +115,16 @@ def _exit_detail(code: int) -> str:
 
 
 def _execute(skill: str, kind: str, script: Path, cwd: Path, timeout: float, args: tuple[str, ...] = (),
-             *, passed: str, failed: str = "") -> Check:
-    """Run one script and map its outcome: exit 0 passes, any other exit or a problem fails."""
+             *, passed: str, failure: str = "{}") -> Check:
+    """Run one script: exit 0 passes; any other exit or a problem fails.
+
+    `failure` formats the exit description, so a caller can add context around it."""
     code, output, problem = _run(script, cwd, timeout, args)
     if problem:
         return Check(skill, kind, FAILED, problem)
     if code == 0:
-        return Check(skill, kind, PASSED, passed)
-    return Check(skill, kind, FAILED, f"{failed}{_exit_detail(code)}", output)
+        return Check(skill, kind, PASSED, passed, code=0)
+    return Check(skill, kind, FAILED, failure.format(_exit_detail(code)), output, code)
 
 
 def _validator_check(skill: Path, timeout: float) -> Check:
@@ -132,15 +139,19 @@ def _freshness_check(skill: Path, timeout: float, strict: bool, as_of: str | Non
     if script is None:
         return Check(skill.name, "freshness", UNAVAILABLE, why)
     base = ("--as-of", as_of) if as_of else ()
+
+    def run(args: tuple[str, ...]) -> Check:
+        return _execute(skill.name, "freshness", script, skill, timeout, args, passed=FRESHNESS)
+
     if strict:
-        return _execute(skill.name, "freshness", script, skill, timeout, (*base, "--strict"), passed=FRESHNESS)
-    default = _execute(skill.name, "freshness", script, skill, timeout, base, passed=FRESHNESS)
+        return run((*base, "--strict"))
+    default = run(base)
     if default.status != PASSED:
         return default
     # Default mode cannot tell "fresh" from "stale but only a warning" by exit code, so
     # ask the script again in strict mode. Contract-only; no output parsing.
-    strict_run = _execute(skill.name, "freshness", script, skill, timeout, (*base, "--strict"), passed=FRESHNESS)
-    if strict_run.status == FAILED and strict_run.detail == _exit_detail(1):
+    strict_run = run((*base, "--strict"))
+    if strict_run.code == 1:
         return Check(skill.name, "freshness", WARNING, "stale references (--strict would fail)", default.output)
     return strict_run
 
@@ -166,7 +177,7 @@ def _standalone_validator(skill: Path, validator: Check, timeout: float) -> Chec
             shutil.copytree(skill, copy, symlinks=True)
             return _execute(skill.name, kind, copy / VALIDATOR, copy, timeout,
                             passed="validator passes on a lone copy",
-                            failed="validator depends on the repository: ")
+                            failure="validator depends on the repository: {} on a lone copy")
     except OSError as exc:
         return Check(skill.name, kind, FAILED, f"could not copy the skill: {exc}")
 

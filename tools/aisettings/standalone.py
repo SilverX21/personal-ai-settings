@@ -73,7 +73,7 @@ def _frontmatter(text: str) -> dict[str, str] | None:
 
 
 def _walk(skill: Path):
-    """Yield (dirpath, dirnames, filenames) without following symlinks, skipping SKIP_DIRS, sorted."""
+    """os.walk for the checks: one place decides what is never scanned, so no check can disagree."""
     for dirpath, dirnames, filenames in os.walk(skill, followlinks=False):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
         yield Path(dirpath), dirnames, sorted(filenames)
@@ -128,7 +128,7 @@ def _check_symlinks(skill: Path) -> list[Finding]:
     findings = []
     root = os.path.realpath(skill)
     for dirpath, dirnames, filenames in _walk(skill):
-        for name in sorted(dirnames + filenames):
+        for name in (*dirnames, *filenames):  # both already sorted
             path = dirpath / name
             if not path.is_symlink():
                 continue
