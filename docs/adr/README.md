@@ -39,3 +39,4 @@ instead of restating it.
 | [0007](0007-platform-support-and-ci.md) | Platform support and CI | Accepted |
 | [0008](0008-management-tooling.md) | Management tooling and state directory | Accepted |
 | [0009](0009-live-dotnet-master-v1-retained.md) | Live dotnet-master v1 retained until reconciliation | Accepted |
+| [0010](0010-python-for-legacy-installer-apply.md) | Python for legacy installer apply | Accepted |

@@ -117,7 +117,10 @@ A missing optional or component-specific tool is reported without failing the co
   temporary files; Python bytecode caching is disabled for these commands. (Running the
   test suite does create `__pycache__/` folders; they are gitignored.)
 - Symlinks and reparse points are recorded, never traversed; directory walks are capped
-  at 20,000 entries and report "comparison incomplete" beyond that.
+  at 20,000 entries and report "comparison incomplete" beyond that. On POSIX each
+  directory is opened with `O_NOFOLLOW` before it is scanned, so one swapped for a link
+  after `lstat` is reported as unreadable instead of entered. Windows has no such flag
+  and scans by path.
 - Only targeted locations are listed (one level of the install and native directories);
   there is no broad scan of the home directory.
 - Malformed, oversized (>16 MiB), too deeply nested or wrongly shaped JSON is reported,
@@ -148,7 +151,8 @@ What this does not protect against: a writer that controls the root or its ances
 or one that swaps them during the run; those are trusted. Without a `python3` that has
 `symlinkat` and `O_NOFOLLOW`, `--apply` stops before any change (exit 2), because no
 portable `ln` flag avoids linking *inside* a directory that appears at the destination
-(BSD `ln` has no `-T`). Preview needs only Bash.
+(BSD `ln` has no `-T`). Preview needs only Bash. See
+[ADR 0010](../docs/adr/0010-python-for-legacy-installer-apply.md) for the decision.
 
 Git side effect of `--apply`: `core.hooksPath=.githooks` is written to this repo's own
 `.git/config` (`--local`), only when no value is set at any scope. A different local
@@ -170,6 +174,9 @@ paths; none touches the real home directory. Platform-specific tests skip with a
 when the capability is genuinely unavailable (for example, real junctions only exist on
 Windows; the legacy `install.sh` tests are POSIX-only). CI runs the suite on macOS,
 Linux and Windows × Python 3.11 and 3.15 (`.github/workflows/tests.yml`). On Windows,
-the `install.sh` tests (POSIX-only), the POSIX-permission tests and the named-pipe tests
-(no FIFOs in the Windows filesystem) skip by design. Installer race tests are
-deterministic: shims on `PATH` change the filesystem right before `ln` or `python3` runs.
+the `install.sh` tests (POSIX-only), the POSIX-permission tests, the named-pipe tests (no
+FIFOs in the Windows filesystem) and the `O_NOFOLLOW` tree-walk test skip by design; CI
+run 46176609042 (2026-11-28) confirmed these skips before the tree-walk test was added.
+Installer race tests are deterministic: shims on `PATH` change the filesystem right before
+`python3` creates a link. The same shims also wrap `ln`, so a regression back to
+`ln -s` would be caught by the same tests.
