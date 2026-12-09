@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 from . import fsinspect as fs
 from .config import Paths, ignored_env_messages, state_dir_problem
@@ -328,21 +329,28 @@ def _plugin_states(report: StatusReport, wanted: PluginValues, live: SettingsVie
             report.add(ATTENTION, section, subject, f"{len(items)}{why}: {_sample(items)}")
 
 
-def _agent_model(path: Path) -> tuple[bool, str | None]:
-    """(readable, `model:` value) from the YAML front matter; body text never counts.
+@dataclass(frozen=True)
+class AgentModel:
+    """An agent file's `model:` line: set (with its value), absent, or not checkable."""
+    state: Literal["set", "absent", "unreadable"]
+    value: str | None = None
+
+
+def _agent_model(path: Path) -> AgentModel:
+    """The `model:` line from the YAML front matter; body text never counts.
 
     Front matter sits at the top, so only a bounded prefix is read.
     """
     try:
         raw = fs.read_prefix(path, AGENT_READ_LIMIT)
     except OSError:
-        return False, None
+        return AgentModel("unreadable")
     text = raw[:AGENT_READ_LIMIT].decode("utf-8-sig", errors="replace")
     front = _FRONT_MATTER_RE.match(text.replace("\r\n", "\n"))
     if front is None and len(raw) > AGENT_READ_LIMIT:
-        return False, None
+        return AgentModel("unreadable")
     match = _MODEL_RE.search(front.group(1)) if front else None
-    return True, match.group(1) if match else None
+    return AgentModel("set", match.group(1)) if match else AgentModel("absent")
 
 
 def _models(report: StatusReport, obs: Observed) -> None:
@@ -360,14 +368,14 @@ def _models(report: StatusReport, obs: Observed) -> None:
         target = p.claude_agents / name
         if fs.inspect_path(target).kind != "file":
             continue
-        (repo_ok, repo_value), (live_ok, live_value) = _agent_model(p.repo / "agents" / name), _agent_model(target)
-        if not (repo_ok and live_ok):
+        repo, live_agent = _agent_model(p.repo / "agents" / name), _agent_model(target)
+        if "unreadable" in (repo.state, live_agent.state):
             report.add(ATTENTION, section, name, "model line not checked (unreadable or too large)")
-        elif live_value is None and repo_value:
+        elif live_agent.state == "absent" and repo.state == "set":
             report.add(ATTENTION, section, name, f"installed copy has no model line (inherits the session "
-                       f"model); repo pins {repo_value}")
-        elif live_value != repo_value:
-            report.add(ATTENTION, section, name, f"installed {live_value}, repo {repo_value}")
+                       f"model); repo pins {repo.value}")
+        elif live_agent.value != repo.value:
+            report.add(ATTENTION, section, name, f"installed {live_agent.value}, repo {repo.value}")
 
 
 def _registries(report: StatusReport, obs: Observed) -> None:
