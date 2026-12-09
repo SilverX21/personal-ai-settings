@@ -301,6 +301,12 @@ class RegistryAndThirdPartyTest(StatusTestCase):
         self.assertEqual(self.find(report, section, "plugins set in live settings, not desired"), [])
         self.assertIn("p@m", self.one(report, section, "plugin enabled values not true/false").message)
 
+    def test_live_only_plugin_with_invalid_value_is_reported_as_not_desired(self) -> None:
+        section = "Third-party (desired vs observed)"
+        report = self.plugin_report({}, {"enabledPlugins": {"x@m": "yes"}})
+        self.assertIn("x@m", self.one(report, section, "plugins set in live settings, not desired").message)
+        self.assertIn("x@m", self.one(report, section, "plugin enabled values not true/false").message)
+
     def test_unreadable_settings_make_plugin_state_unknown(self) -> None:
         section = "Third-party (desired vs observed)"
         for settings in ("{broken", {"enabledPlugins": ["p@m"]}, "dangling"):

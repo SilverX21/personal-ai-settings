@@ -316,7 +316,8 @@ def _plugin_states(report: StatusReport, wanted: PluginValues, live: SettingsVie
     invalid = sorted(set(wanted.invalid) | set(live.plugins.invalid))
     differs = sorted(n for n in desired if n in actual and desired[n] != actual[n])
     unspecified = sorted(n for n in desired if n not in actual and n not in invalid)
-    undesired = sorted(n for n in actual if n not in desired and n not in invalid)
+    # Names, not explicit values: a live-only entry with a bad value is still not desired.
+    undesired = sorted(live.plugins.names - wanted.names)
     findings = (
         (differs, "plugin enabled state differs", ""),
         (invalid, "plugin enabled values not true/false", " (not compared)"),
