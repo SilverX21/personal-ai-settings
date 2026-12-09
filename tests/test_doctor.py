@@ -130,15 +130,17 @@ class ConfigTest(unittest.TestCase):
         paths = resolve_paths(repo="/r", claude="/arg/claude", environ=env, platform="linux", home=self.home)
         self.assertEqual(paths.claude, Path("/arg/claude").absolute())
 
-    def test_relative_environment_values_are_recorded_as_ignored(self) -> None:
+    def test_relative_claude_config_dir_is_recorded_as_ignored(self) -> None:
         env = {"CLAUDE_CONFIG_DIR": "rel/claude", "PERSONAL_AI_SETTINGS_STATE_DIR": "rel/state"}
         paths = resolve_paths(repo="/r", environ=env, platform="linux", home=self.home)
         self.assertEqual(paths.claude, (self.home / ".claude").absolute())
-        self.assertEqual([name for name, _ in paths.ignored_env],
-                         ["CLAUDE_CONFIG_DIR", "PERSONAL_AI_SETTINGS_STATE_DIR"])
+        self.assertEqual(paths.ignored_claude_dir, "rel/claude")
+        # The state variable is still ignored when relative, but only CLAUDE_CONFIG_DIR is
+        # diagnosed: that is the one the installer also reads (Phase 1.1 brief, section 6).
+        self.assertEqual(paths.state, default_state_dir("linux", env, self.home))
         # An explicit option replaces the variable, so nothing was ignored.
-        paths = resolve_paths(repo="/r", claude="/arg", state="/s", environ=env, platform="linux", home=self.home)
-        self.assertEqual(paths.ignored_env, ())
+        paths = resolve_paths(repo="/r", claude="/arg", environ=env, platform="linux", home=self.home)
+        self.assertIsNone(paths.ignored_claude_dir)
 
 
 class DoctorConfigTest(TempTreeCase):

@@ -31,7 +31,7 @@ Both commands accept the same options. Explicit options win over environment var
 | `--repo DIR` | this checkout |
 | `--claude-dir DIR` | `$CLAUDE_CONFIG_DIR`, else `~/.claude` |
 | `--agents-dir DIR` | `~/.agents` (the `skills` CLI's global directory) |
-| `--state-dir DIR` | `$PERSONAL_AI_SETTINGS_STATE_DIR`, else the platform state directory |
+| `--state-dir DIR` | `$PERSONAL_AI_SETTINGS_STATE_DIR` (absolute values only), else the platform state directory |
 
 Platform state directories, all outside provider-owned directories:
 
@@ -62,8 +62,10 @@ with its install location, and reports:
 - model drift: repo reference default vs live default, and installed agent copies whose
   `model:` line differs from the repo or is missing;
 - registry availability and parse errors;
-- relative `CLAUDE_CONFIG_DIR` or `PERSONAL_AI_SETTINGS_STATE_DIR` values, which are
-  ignored (the default is used instead); `doctor` reports them too.
+- a relative `CLAUDE_CONFIG_DIR`, which is ignored (`~/.claude` is used instead) while
+  `install.sh` rejects it; `doctor` reports it too. A relative
+  `PERSONAL_AI_SETTINGS_STATE_DIR` is also ignored, but not reported: only the installer
+  and the tooling share `CLAUDE_CONFIG_DIR`.
 
 **Skill revisions.** `pinnedFolderHash` in the manifest is copied verbatim from the
 lock's `skillFolderHash` (`third-party/refresh-manifest.py`). In skills CLI 1.9.0 that

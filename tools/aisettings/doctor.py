@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import MIN_PYTHON
 from . import fsinspect as fs
-from .config import Paths, ignored_env_messages, state_dir_problem
+from .config import CLAUDE_DIR_ENV, Paths, relative_claude_dir_message, state_dir_problem
 from .registries import JsonDoc, read_installed_plugins, read_skill_lock
 
 REQUIRED, COMPONENT, OPTIONAL, CAPABILITY, LOCATION = (
@@ -138,8 +138,9 @@ def run_doctor(paths: Paths, *, which=shutil.which, platform: str | None = None,
         found = which(tool)
         report.add(OPTIONAL, tool, OK if found else INFO, f"{found} — {why}" if found else f"not found — {why}")
 
-    for name, message in ignored_env_messages(paths):
-        report.add(LOCATION, name, WARN, message)
+    message = relative_claude_dir_message(paths)
+    if message:
+        report.add(LOCATION, CLAUDE_DIR_ENV, WARN, message)
     for label, path in (("Claude config", paths.claude), ("Claude skills", paths.claude_skills),
                         ("Claude agents", paths.claude_agents), ("native skills", paths.native_skills),
                         ("state directory", paths.state)):

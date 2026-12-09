@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 from . import fsinspect as fs
-from .config import Paths, ignored_env_messages, state_dir_problem
+from .config import CLAUDE_DIR_ENV, Paths, relative_claude_dir_message, state_dir_problem
 from .registries import (KNOWN_LOCK_VERSION, JsonDoc, PluginValues, SettingsView, SkillLock,
                          compare_folder_hashes, folder_hash_kind, read_desired_third_party,
                          read_installed_plugins, read_json_object, read_known_marketplaces,
@@ -396,8 +396,9 @@ def _registries(report: StatusReport, obs: Observed) -> None:
     problem = state_dir_problem(p)
     if problem:
         report.add(ATTENTION, section, "state directory", problem)
-    for name, message in ignored_env_messages(p):
-        report.add(ATTENTION, section, name, message)
+    message = relative_claude_dir_message(p)
+    if message:
+        report.add(ATTENTION, section, CLAUDE_DIR_ENV, message)
 
 
 def build_status(paths: Paths) -> StatusReport:
