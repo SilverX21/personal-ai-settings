@@ -23,6 +23,18 @@ VALUE_RE = re.compile(r"""^(["']?)(\d{4}-\d{2}-\d{2})\1$""")
 DEFAULT_THRESHOLD_DAYS = 45
 
 
+def outside_fences(text: str) -> str:
+    """Drop fenced code blocks: a `last_reviewed:` example there is not metadata."""
+    kept, fenced = [], False
+    for line in text.split("\n"):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            continue
+        if not fenced:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 @dataclass(frozen=True)
 class Result:
     path: Path
@@ -70,7 +82,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def inspect(path: Path, today: date, threshold: int) -> Result:
     text = path.read_text(encoding="utf-8")
-    line = LINE_RE.search(text)
+    line = LINE_RE.search(outside_fences(text))
     if not line:
         return Result(path, "MISSING", None, None)
     value = VALUE_RE.match(line.group(1))

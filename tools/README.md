@@ -160,8 +160,15 @@ Stale references are told apart from a pass by running the freshness script twic
 `--standalone` adds, for each skill: `SKILL.md` with a matching name and a description,
 links that stay inside the skill and resolve, no escaping or dangling symlinks, no
 machine-specific paths (`/Users/<name>/`, `/home/<name>/`, `C:\Users\`; each distinct path is its own finding), no dependency on
-repository-root agents that the skill does not bundle (matched as whole names, quoted or not), and the skill's own validator
-re-run on a copy in a temporary directory. Links inside fenced code blocks are ignored.
+repository-root agents that the skill does not bundle (matched as whole names, quoted or not), no undeclared
+Python package, and the skill's own validator re-run on a copy in a temporary directory. Links inside fenced code
+blocks are ignored.
+
+A Python import is declared when its top-level module name is in the standard library, is a module or directory
+bundled in the skill, or appears in backticks in a `## Requirements` section of `SKILL.md`. List the import name,
+not the distribution name (`yaml`, not `PyYAML`). Relative imports are skipped. Shell scripts are not checked:
+the commands they call cannot be found reliably. A `.py` file that does not parse is skipped; the skill's own
+validator or tests report it.
 Three recorded architectural exceptions (`KNOWN_EXCEPTIONS` in
 `tools/aisettings/standalone.py`) are reported as `WARN known exception`:
 `plan-master` (root `plan-*` agents), `travel-partner` (an intentional machine-specific

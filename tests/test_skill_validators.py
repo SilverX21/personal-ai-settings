@@ -89,6 +89,13 @@ class SkillValidatorTest(unittest.TestCase):
                        encoding="utf-8")
         self.assertFails(root, "last_reviewed")
 
+    def test_terraform_ignores_review_date_inside_a_code_fence(self) -> None:
+        root = self.copy("terraform-master")
+        ref = root / "references/modules.md"
+        ref.write_text(re.sub(r"(?m)^(last_reviewed:.*)$", "```\n\\1\n```",
+                              ref.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+        self.assertFails(root, "last_reviewed")
+
 
 if __name__ == "__main__":
     unittest.main()

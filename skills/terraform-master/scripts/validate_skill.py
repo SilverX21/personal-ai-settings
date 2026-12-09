@@ -45,6 +45,18 @@ FRESHNESS_RE = re.compile(r"""(?m)^last_reviewed:[ \t]*(["']?)\d{4}-\d{2}-\d{2}\
 MARKDOWN_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 
 
+def outside_fences(text: str) -> str:
+    """Drop fenced code blocks: a `last_reviewed:` example there is not metadata."""
+    kept, fenced = [], False
+    for line in text.split("\n"):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            continue
+        if not fenced:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
@@ -58,7 +70,7 @@ def check_required(errors: list[str]) -> None:
 def check_reference_freshness_metadata(errors: list[str]) -> None:
     for path in sorted((ROOT / "references").rglob("*.md")):
         text = path.read_text(encoding="utf-8")
-        if not FRESHNESS_RE.search(text):
+        if not FRESHNESS_RE.search(outside_fences(text)):
             fail(errors, f"missing/invalid last_reviewed metadata: {path.relative_to(ROOT)}")
 
 

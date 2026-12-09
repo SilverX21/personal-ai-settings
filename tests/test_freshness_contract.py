@@ -135,6 +135,20 @@ class FreshnessContractTest(unittest.TestCase):
                 self.assertExit(result, 1)
                 self.assertIn("b.md", result.stdout + result.stderr)
 
+    def test_last_reviewed_inside_a_code_fence_is_not_metadata(self) -> None:
+        # An example line in a fenced block documents the format; it is not a review date.
+        for fence in ("```", "~~~"):
+            self.ref("a.md", f"# Title\n\n{fence}yaml\nlast_reviewed: {FRESH}\n{fence}\n")
+            for name in self.each():
+                result = self.run_script(name)
+                self.assertExit(result, 1)
+                self.assertIn("missing", (result.stdout + result.stderr).lower())
+
+    def test_fenced_example_before_real_metadata_is_ignored(self) -> None:
+        self.ref("a.md", f"# Title\n\n```\nlast_reviewed: not-a-date\n```\n\nlast_reviewed: {FRESH}\n")
+        for name in self.each():
+            self.assertExit(self.run_script(name, "--strict"), 0)
+
     def test_invalid_metadata_is_an_error_in_every_mode(self) -> None:
         for bad in ("2026-13-01", "2026-02-30", "soon", "2026/09/11", "20260911", "2026-9-1",
                     f"\"{FRESH}'", ""):

@@ -139,6 +139,51 @@ class StandaloneTest(TempTreeCase):
                 self.write(skill / "ref.md", f"{text}\n")
                 self.assertFlagged(self.standalone(), "helper")
 
+    # --- Python package dependencies (ADR 0002: required dependencies are explicit)
+
+    def test_undeclared_third_party_import_is_flagged(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(skill / "scripts" / "tool.py", "import requests\nfrom yaml import safe_load\n")
+        result = self.standalone()
+        self.assertFlagged(result, "`requests`")
+        self.assertIn("`yaml`", result.stdout)
+        self.assertIn("scripts/tool.py:1", result.stdout)
+
+    def test_import_declared_under_requirements_is_accepted(self) -> None:
+        skill = self.make_skill("alpha", body="# Alpha\n\n## Requirements\n\n"
+                                              "- `requests` (HTTP client)\n- `yaml`, from PyYAML\n\n## Usage\n\nRun it.\n")
+        self.write(skill / "scripts" / "tool.py", "import requests\nimport yaml.constructor\n")
+        result = self.standalone()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_name_outside_the_requirements_section_does_not_declare_it(self) -> None:
+        skill = self.make_skill("alpha", body="## Usage\n\nCalls `requests`.\n\n## Requirements\n\nNone.\n")
+        self.write(skill / "scripts" / "tool.py", "import requests\n")
+        self.assertFlagged(self.standalone(), "`requests`")
+
+    def test_stdlib_relative_and_bundled_imports_are_accepted(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(skill / "scripts" / "tool.py",
+                   "from __future__ import annotations\nimport os, json\nfrom . import sibling\n"
+                   "import helpers\nimport pkg.sub\n")
+        self.write(skill / "scripts" / "helpers.py", "X = 1\n")
+        self.write(skill / "scripts" / "pkg" / "__init__.py", "")
+        result = self.standalone()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_unparseable_python_is_skipped_without_crashing(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(skill / "broken.py", "def (:\n")
+        self.write(skill / "nul.py", "import os\x00\n")  # ValueError, not SyntaxError, before Python 3.12
+        self.assertEqual(self.findings(skill), [])
+
+    def test_undeclared_import_has_its_own_kind(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(skill / "tool.py", "import requests\nimport requests\n")
+        found = self.findings(skill)
+        self.assertEqual([(f.kind, f.subject) for f in found],
+                         [(checks.Kind.UNDECLARED_DEPENDENCY, "requests")])  # one finding per module
+
     # --- finding kinds (typed, so a typo cannot silently bypass a known exception)
 
     def findings(self, skill: Path):
@@ -168,7 +213,7 @@ class StandaloneTest(TempTreeCase):
     def test_declared_kinds_are_the_documented_set(self) -> None:
         self.assertEqual({k.value for k in checks.Kind},
                          {"missing-file", "skill-md", "symlink", "broken-link", "external-reference",
-                          "machine-path", "root-agent"})
+                          "machine-path", "root-agent", "undeclared-dependency"})
 
     def test_known_exceptions_use_declared_kinds(self) -> None:
         for _skill, kind, _subject in checks.KNOWN_EXCEPTIONS:

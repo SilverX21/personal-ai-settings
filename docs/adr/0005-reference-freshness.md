@@ -36,7 +36,7 @@ Warnings keep day-to-day work unblocked; strict mode gives a gate when one is wa
 
 | Topic | Rule |
 |---|---|
-| Metadata | `last_reviewed: YYYY-MM-DD`, optionally in single or double quotes. A `last_reviewed:` line with any other value is invalid. |
+| Metadata | `last_reviewed: YYYY-MM-DD`, optionally in single or double quotes. A `last_reviewed:` line with any other value is invalid. Lines inside fenced code blocks (```` ``` ```` or `~~~`) are examples, not metadata. |
 | Errors (exit 1, always) | missing metadata, invalid date (including `2023-02-29`), date after the evaluation date |
 | Stale | age greater than the threshold; exactly the threshold is fresh. Warning by default (exit 0), error with `--strict` (exit 1) |
 | Arguments | `--threshold-days N` (default 45; `--max-age-days` kept as an alias), `--as-of YYYY-MM-DD`, `--strict`, `--root DIR` |

@@ -8,8 +8,10 @@ must resolve inside the skill.
 
 from __future__ import annotations
 
+import ast
 import os
 import re
+import sys
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -22,6 +24,8 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'][^)]*[\"'])?\s*\)
 SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 # Captures the whole path token, so each distinct path is its own finding.
 MACHINE_PATH_RE = re.compile(r"""(?:/Users/|/home/)[A-Za-z0-9._-]+/[^\s`'"()<>\[\]]*|[A-Za-z]:\\Users\\[^\s`'"()<>\[\]]*""")
+REQUIREMENTS_HEADING_RE = re.compile(r"^#{1,6}\s+Requirements\s*$", re.IGNORECASE)
+BACKTICK_RE = re.compile(r"`([^`\s]+)`")
 
 class Kind(StrEnum):
     """Finding categories. An enum so a mistyped kind fails at import, not silently."""
@@ -32,6 +36,7 @@ class Kind(StrEnum):
     EXTERNAL_REFERENCE = "external-reference"
     MACHINE_PATH = "machine-path"
     ROOT_AGENT = "root-agent"
+    UNDECLARED_DEPENDENCY = "undeclared-dependency"  # non-stdlib Python import not in ## Requirements
 
 
 # Architectural exceptions the owner knows about (roadmap; ADR 0002). Keyed by
@@ -206,9 +211,61 @@ def _check_root_agents(skill: Path, repo: Path) -> list[Finding]:
     return findings
 
 
+def _declared_requirements(skill: Path) -> set[str]:
+    """Backticked names in SKILL.md's `## Requirements` section, up to the next heading."""
+    try:
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return set()
+    declared: set[str] = set()
+    inside = False
+    for _number, line in _outside_fences(text):
+        if line.startswith("#"):
+            inside = bool(REQUIREMENTS_HEADING_RE.match(line))
+        elif inside:
+            declared.update(BACKTICK_RE.findall(line))
+    return declared
+
+
+def _check_python_imports(skill: Path) -> list[Finding]:
+    # Only Python: imports are exact to parse. Shell commands are not checked (owner decision).
+    declared = _declared_requirements(skill)
+    bundled: set[str] = set()
+    for _dirpath, dirnames, filenames in _walk(skill):
+        bundled.update(dirnames)
+        bundled.update(Path(n).stem for n in filenames if n.endswith(".py"))
+    findings = []
+    seen: set[str] = set()
+    for path, text in _text_files(skill):
+        if path.suffix.lower() != ".py":
+            continue
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError):  # ValueError: null bytes before Python 3.12
+            continue  # the skill's own validator or tests report broken code
+        rel = path.relative_to(skill).as_posix()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            for top in (name.split(".")[0] for name in names):
+                if (top in seen or top in sys.stdlib_module_names or top in bundled
+                        or top in declared):
+                    continue
+                seen.add(top)
+                findings.append(Finding(Kind.UNDECLARED_DEPENDENCY, top,
+                                        f"{rel}:{node.lineno}: imports `{top}`, not in the standard "
+                                        "library and not listed under ## Requirements in SKILL.md"))
+    return findings
+
+
 def check_skill(skill: Path, repo: Path) -> list[Finding]:
     """All standalone findings for one skill, known exceptions marked."""
     findings = (_check_skill_md(skill) + _check_symlinks(skill) + _check_links(skill)
-                + _check_machine_paths(skill) + _check_root_agents(skill, repo))
+                + _check_machine_paths(skill) + _check_root_agents(skill, repo)
+                + _check_python_imports(skill))
     return [Finding(f.kind, f.subject, f.detail, KNOWN_EXCEPTIONS.get((skill.name, f.kind, f.subject)))
             for f in findings]
