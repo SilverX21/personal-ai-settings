@@ -352,6 +352,14 @@ class ModelDriftTest(StatusTestCase):
         self.assertEqual(finding.severity, status.ATTENTION)
         self.assertIn(str(self.home / ".claude"), finding.message)
 
+    def test_relative_state_dir_variable_is_not_flagged(self) -> None:
+        paths = resolve_paths(str(self.repo), str(self.claude), str(self.agents), None,
+                              environ={"PERSONAL_AI_SETTINGS_STATE_DIR": "rel/state"}, platform="linux",
+                              home=self.home)
+        report = status.build_status(paths)
+        self.assertEqual(self.find(report, "Native registries and settings", "CLAUDE_CONFIG_DIR"), [])
+        self.assertFalse([f for f in report.findings if "rel/state" in f.message])
+
     def test_state_directory_inside_provider_directory(self) -> None:
         paths = resolve_paths(str(self.repo), str(self.claude), str(self.agents), str(self.claude / "state"),
                               environ={}, platform="linux", home=self.home)

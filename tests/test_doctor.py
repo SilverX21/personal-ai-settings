@@ -12,7 +12,7 @@ from pathlib import Path
 
 import manage
 from aisettings import doctor
-from aisettings.config import default_state_dir, resolve_paths, state_dir_problem
+from aisettings.config import default_state_dir, relative_claude_dir_message, resolve_paths, state_dir_problem
 from tests.support import TempTreeCase, inventory
 
 
@@ -143,6 +143,15 @@ class ConfigTest(unittest.TestCase):
         paths = resolve_paths(repo="/r", claude="/arg", environ=env, platform="linux", home=self.home)
         self.assertIsNone(paths.ignored_claude_dir)
 
+    def test_long_relative_claude_config_dir_is_truncated_in_the_message(self) -> None:
+        long_value = "rel/" + "x" * 100
+        paths = resolve_paths(repo="/r", environ={"CLAUDE_CONFIG_DIR": long_value}, platform="linux", home=self.home)
+        message = relative_claude_dir_message(paths)
+        self.assertNotIn(long_value, message)
+        self.assertIn(repr(long_value[:77] + "..."), message)
+        short = resolve_paths(repo="/r", environ={"CLAUDE_CONFIG_DIR": "r" * 80}, platform="linux", home=self.home)
+        self.assertIn(repr("r" * 80), relative_claude_dir_message(short))
+
 
 class DoctorConfigTest(TempTreeCase):
     def test_relative_claude_config_dir_gets_an_actionable_warning(self) -> None:
@@ -156,6 +165,15 @@ class DoctorConfigTest(TempTreeCase):
         self.assertIn("ignored", check.detail)
         self.assertIn(str(self.home / ".claude"), check.detail)
         self.assertIn("absolute path", check.detail)
+
+    def test_relative_state_dir_variable_is_not_diagnosed(self) -> None:
+        self.make_skill("alpha")
+        paths = resolve_paths(str(self.repo), str(self.claude), str(self.agents), None,
+                              environ={"PERSONAL_AI_SETTINGS_STATE_DIR": "rel/state"}, platform="linux",
+                              home=self.home)
+        report = doctor.run_doctor(paths, which=which_from({}), platform="linux")
+        self.assertNotIn("CLAUDE_CONFIG_DIR", [c.name for c in report.checks])
+        self.assertFalse([c for c in report.checks if "rel/state" in c.detail])
 
 
 if __name__ == "__main__":
