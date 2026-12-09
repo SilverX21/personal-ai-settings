@@ -238,7 +238,10 @@ Every test runs against temporary fixtures with spaces and non-ASCII characters 
 paths; none touches the real home directory. Platform-specific tests skip with a reason
 when the capability is genuinely unavailable (for example, real junctions only exist on
 Windows; the legacy `install.sh` tests are POSIX-only). CI runs the suite on macOS,
-Linux and Windows × Python 3.11 and 3.15 (`.github/workflows/tests.yml`). On Windows,
+Linux and Windows × Python 3.11 and 3.15 (`.github/workflows/tests.yml`), except that a
+push runs macOS on 3.11 only: hosted macOS runners often queue for minutes or are
+cancelled before starting. The nightly schedule, manual runs and pull requests run the
+full matrix. On Windows,
 the `install.sh` tests (POSIX-only), the POSIX-permission tests, the named-pipe tests (no
 FIFOs in the Windows filesystem) and the `O_NOFOLLOW` tree-walk test skip by design; CI
 run 46176609042 (2026-11-28) confirmed these skips before the tree-walk test was added.
