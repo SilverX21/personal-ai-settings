@@ -35,4 +35,6 @@ Run:
 python3 hooks/reference-freshness.py
 ```
 
-By default it warns when a reference has not been reviewed for 45 days.
+By default it warns when a reference has not been reviewed for 45 days. `README.md` index files are not checked.
+
+Options: `--threshold-days N` (default 45; `--max-age-days` is the legacy name), `--as-of YYYY-MM-DD`, `--strict`, `--root DIR`. Stale references warn and exit 0; with `--strict` they exit 1. Missing, invalid or future `last_reviewed` dates always exit 1; bad arguments or an unreadable or empty reference directory exit 2. Quoted dates are accepted. The script never edits a review date.

@@ -40,7 +40,8 @@ REQUIRED_FILES = [
     "scripts/validate_skill.py",
 ]
 
-FRESHNESS_RE = re.compile(r"(?m)^last_reviewed:\s*\d{4}-\d{2}-\d{2}\s*$")
+# Same date forms as hooks/reference-freshness.py: YYYY-MM-DD, optionally quoted.
+FRESHNESS_RE = re.compile(r"""(?m)^last_reviewed:[ \t]*(["']?)\d{4}-\d{2}-\d{2}\1[ \t]*$""")
 MARKDOWN_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 
 

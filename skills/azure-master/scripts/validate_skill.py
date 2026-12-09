@@ -54,6 +54,18 @@ def main() -> int:
         if not (root / rel).is_file():
             errors.append(f"Missing reference file: {rel}")
 
+    expected_agents = {
+        "agents/azure-fundamentals-mentor.md",
+        "agents/azure-cloud-developer.md",
+        "agents/azure-architect.md",
+        "agents/azure-ops-troubleshooter.md",
+        "agents/azure-security-reviewer.md",
+        "agents/azure-cost-governance.md",
+    }
+    for rel in sorted(expected_agents):
+        if not (root / rel).is_file():
+            errors.append(f"Missing agent file: {rel}")
+
     forbidden = [
         root / "references" / "dotnet-iac-devops.md",
         root / "references" / "languages" / "java.md",
@@ -61,6 +73,10 @@ def main() -> int:
     for path in forbidden:
         if path.exists():
             errors.append(f"Deprecated/unwanted file still present: {path.relative_to(root)}")
+
+    ts_ref = root / "references/languages/javascript-typescript.md"
+    if ts_ref.is_file() and "NestJS" not in ts_ref.read_text(encoding="utf-8"):
+        errors.append("JavaScript/TypeScript reference must explicitly cover NestJS")
 
     if errors:
         print("azure-master validation failed:")
