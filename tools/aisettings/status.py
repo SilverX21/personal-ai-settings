@@ -13,12 +13,14 @@ from pathlib import Path
 from . import fsinspect as fs
 from .config import Paths, ignored_env_messages, state_dir_problem
 from .registries import (KNOWN_LOCK_VERSION, JsonDoc, SettingsView, SkillLock, compare_folder_hashes,
-                         read_desired_third_party, read_installed_plugins, read_json_object,
+                         folder_hash_kind, read_desired_third_party, read_installed_plugins, read_json_object,
                          read_known_marketplaces, read_settings_view, read_skill_lock)
 
 ATTENTION, INFO = "attention", "info"
 SAMPLE = 5
-_REVISION_SECTION = "Third-party (desired vs observed)"
+AGENT_READ_LIMIT = 1024 * 1024
+THIRD_PARTY_SECTION = "Third-party (desired vs observed)"
+HASH_KIND_LABELS = {"git-tree": "git tree SHA-1", "content-sha256": "content SHA-256"}
 _FRONT_MATTER_RE = re.compile(r"\A---\n(.*?)^---[ \t]*$", re.DOTALL | re.MULTILINE)
 _MODEL_RE = re.compile(r"^model:\s*(\S+)\s*$", re.MULTILINE)
 
@@ -219,7 +221,7 @@ def _other_entries(report: StatusReport, installed_skills: list[str], installed_
 def _third_party(report: StatusReport, obs: Observed) -> None:
     p = report.paths
     lock = obs.lock
-    section = _REVISION_SECTION
+    section = THIRD_PARTY_SECTION
     desired = read_desired_third_party(p.repo / "third-party" / "manifest.json")
     if not desired.doc.ok:
         report.add(ATTENTION, section, "third-party/manifest.json", f"desired state {desired.doc.status}"
@@ -266,7 +268,7 @@ def _third_party(report: StatusReport, obs: Observed) -> None:
 
 def _skill_revisions(report: StatusReport, pins: dict[str, object], lock: SkillLock) -> None:
     """Desired pin vs the lock's recorded folder hash. Lock-level only: files are never hashed."""
-    section, observed = _REVISION_SECTION, lock.skills
+    section, observed = THIRD_PARTY_SECTION, lock.skills
     compared = sorted(n for n in pins if n in observed)
     if not compared:
         return
@@ -275,10 +277,12 @@ def _skill_revisions(report: StatusReport, pins: dict[str, object], lock: SkillL
                    f"lock version {lock.version!r} not verified (known: {KNOWN_LOCK_VERSION}); "
                    f"{len(compared)} revision(s) unverified")
         return
-    groups: dict[str, list[str]] = {}
+    # "same" and "different" only happen between hashes of one kind, so name that kind.
+    groups: dict[tuple[str, str], list[str]] = {}
     for name in compared:
         result = compare_folder_hashes(pins[name], observed[name].get("skillFolderHash"))
-        groups.setdefault(result, []).append(name)
+        kind = folder_hash_kind(pins[name]) if result in ("same", "different") else ""
+        groups.setdefault((result, kind), []).append(name)
     messages = {
         "same": (INFO, "skills at the pinned revision",
                  "same recorded upstream folder hash; installed files not verified"),
@@ -290,17 +294,21 @@ def _skill_revisions(report: StatusReport, pins: dict[str, object], lock: SkillL
         "no-pin": (INFO, "skills without a pin", "desired state records no folder hash"),
     }
     for result, (severity, subject, why) in messages.items():
-        if result in groups:
-            report.add(severity, section, subject, f"{len(groups[result])} ({why}): {_sample(groups[result])}")
+        for (found, kind), names in sorted(groups.items()):
+            if found == result:
+                label = f"{HASH_KIND_LABELS[kind]}; " if kind else ""
+                report.add(severity, section, subject, f"{len(names)} ({label}{why}): {_sample(names)}")
 
 
 def _plugin_states(report: StatusReport, desired: dict[str, bool], desired_invalid: tuple[str, ...],
                    live: SettingsView) -> None:
     """Explicit true/false on both sides, never defaulted. Only user-scope settings are read."""
-    section = _REVISION_SECTION
+    section = THIRD_PARTY_SECTION
     if live.plugins_status in ("unknown", "invalid"):
-        why = (live.error or live.doc_status) if live.plugins_status == "unknown" \
-            else "'enabledPlugins' is not an object"
+        if live.plugins_status == "unknown":
+            why = live.error or live.doc_status
+        else:
+            why = "'enabledPlugins' is not an object"
         report.add(ATTENTION, section, "plugin enabled state", f"unknown: live settings {why}")
         return
     actual = live.enabled_plugins
@@ -318,9 +326,6 @@ def _plugin_states(report: StatusReport, desired: dict[str, bool], desired_inval
     for items, subject, why in findings:
         if items:
             report.add(ATTENTION, section, subject, f"{len(items)}{why}: {_sample(items)}")
-
-
-AGENT_READ_LIMIT = 1024 * 1024
 
 
 def _agent_model(path: Path) -> tuple[bool, str | None]:
@@ -399,7 +404,7 @@ def build_status(paths: Paths) -> StatusReport:
 
 SECTION_ORDER = ("First-party skills", "First-party agents", "Name collisions", "Installed entries",
                  "Other installed skills (not in this repo)", "Other installed agents (not in this repo)",
-                 "Third-party (desired vs observed)", "Model configuration", "Native registries and settings")
+                 THIRD_PARTY_SECTION, "Model configuration", "Native registries and settings")
 
 
 def render(report: StatusReport) -> str:
