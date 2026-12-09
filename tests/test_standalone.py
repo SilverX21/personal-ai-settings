@@ -1,0 +1,177 @@
+"""`manage.py validate --standalone`: each skill checked as a lone copy.
+
+Fixtures cover each finding kind, plus the three known architectural exceptions
+(ADR 0002 and the roadmap): they must be reported as known, and a *new* problem in the
+same skill must still fail.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+from tests.support import REPO_ROOT, TempTreeCase
+
+MANAGE = REPO_ROOT / "tools" / "manage.py"
+
+
+class StandaloneTest(TempTreeCase):
+    def standalone(self, *args: str, repo: Path | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(MANAGE), "validate", "--standalone", "--repo",
+                               str(repo or self.repo), *args],
+                              capture_output=True, text=True, timeout=120)
+
+    def lines(self, result: subprocess.CompletedProcess, skill: str) -> list[str]:
+        return [ln for ln in result.stdout.splitlines() if skill in ln and "standalone" in ln]
+
+    def assertFlagged(self, result: subprocess.CompletedProcess, needle: str) -> None:
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("FAIL", result.stdout)
+        self.assertIn(needle, result.stdout)
+
+    def test_clean_skill_passes(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(skill / "ref.md", "# Ref\n\nSee [home](SKILL.md), [web](https://example.com), "
+                   "[anchor](#top).\n")
+        result = self.standalone()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(any("PASS" in ln for ln in self.lines(result, "alpha")), result.stdout)
+
+    def test_missing_skill_md_and_name_mismatch(self) -> None:
+        (self.repo / "skills" / "alpha").mkdir(parents=True)
+        self.write(self.repo / "skills" / "alpha" / "note.md", "x\n")
+        self.assertFlagged(self.standalone(), "SKILL.md")
+        self.write(self.repo / "skills" / "alpha" / "SKILL.md", "---\nname: other\ndescription: d\n---\n")
+        self.assertFlagged(self.standalone(), "name")
+
+    def test_missing_description_is_flagged(self) -> None:
+        self.write(self.repo / "skills" / "alpha" / "SKILL.md", "---\nname: alpha\n---\nbody\n")
+        self.assertFlagged(self.standalone(), "description")
+
+    def test_link_leaving_the_skill_is_flagged(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(self.repo / "docs.md", "x\n")
+        self.write(skill / "ref.md", "[outside](../../docs.md)\n")
+        self.assertFlagged(self.standalone(), "../../docs.md")
+
+    def test_broken_internal_link_is_flagged(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(skill / "ref.md", "[gone](missing.md#section)\n")
+        self.assertFlagged(self.standalone(), "missing.md")
+
+    def test_links_inside_code_fences_are_ignored(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(skill / "ref.md", "```md\n[example](nowhere.md)\n```\n")
+        self.assertEqual(self.standalone().returncode, 0)
+
+    def test_machine_specific_paths_are_flagged(self) -> None:
+        skill = self.make_skill("alpha")
+        for text in ("/Users/someone/project/x", "/home/someone/project/x", "C:\\Users\\someone\\x"):
+            with self.subTest(text=text):
+                self.write(skill / "ref.md", f"see {text}\n")
+                self.assertFlagged(self.standalone(), "machine-specific")
+
+    def test_escaping_and_dangling_symlinks_are_flagged(self) -> None:
+        self.require_symlinks()
+        skill = self.make_skill("alpha")
+        outside = self.write(self.repo / "shared.md", "x\n")
+        os.symlink(outside, skill / "linked.md")
+        self.assertFlagged(self.standalone(), "linked.md")
+        (skill / "linked.md").unlink()
+        os.symlink("nowhere.md", skill / "dangling.md")
+        self.assertFlagged(self.standalone(), "dangling.md")
+
+    def test_internal_symlink_is_accepted(self) -> None:
+        self.require_symlinks()
+        skill = self.make_skill("alpha")
+        self.write(skill / "real.md", "x\n")
+        os.symlink("real.md", skill / "alias.md")
+        self.assertEqual(self.standalone().returncode, 0)
+
+    def test_dependency_on_a_root_agent_is_flagged_unless_bundled(self) -> None:
+        self.make_agent("helper-agent")
+        skill = self.make_skill("alpha", body="Launch the `helper-agent` subagent.\n")
+        self.assertFlagged(self.standalone(), "helper-agent")
+        self.write(skill / "agents" / "helper-agent.md", "---\nname: helper-agent\n---\nbody\n")
+        self.assertEqual(self.standalone().returncode, 0)
+
+    def test_validator_that_needs_the_repository_is_flagged(self) -> None:
+        skill = self.make_skill("alpha")
+        self.write(self.repo / "marker", "x\n")
+        self.write(skill / "scripts" / "validate_skill.py",
+                   "import sys\nfrom pathlib import Path\n"
+                   "sys.exit(0 if (Path(__file__).resolve().parents[3] / 'marker').exists() else 1)\n")
+        result = self.standalone()
+        self.assertFlagged(result, "validator")
+        normal = subprocess.run([sys.executable, str(MANAGE), "validate", "--repo", str(self.repo)],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(normal.returncode, 0, normal.stdout)  # it only breaks once copied alone
+
+    def test_skill_without_validator_has_its_validator_rerun_skipped(self) -> None:
+        self.make_skill("alpha")
+        result = self.standalone()
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("SKIP", result.stdout)
+
+    # --- known exceptions -------------------------------------------------------
+
+    def test_known_exceptions_are_reported_as_known_warnings(self) -> None:
+        self.make_agent("plan-explorer")
+        self.make_skill("plan-master", body="Launch the `plan-explorer` subagent.\n")
+        travel = self.make_skill("travel-partner")
+        self.write(travel / "SKILL.md",
+                   "---\nname: travel-partner\ndescription: d\n---\nSee /Users/nunoaraujo/iCliGo/CLAUDE.md\n")
+        dotnet = self.make_skill("dotnet-master")
+        self.write(dotnet / "README.md", "[policy](../../claude/model-policy.md)\n")
+        self.write(self.repo / "claude" / "model-policy.md", "x\n")
+        result = self.standalone()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for skill in ("plan-master", "travel-partner", "dotnet-master"):
+            with self.subTest(skill=skill):
+                self.assertTrue(any("WARN" in ln and "known exception" in ln
+                                    for ln in self.lines(result, skill)), result.stdout)
+
+    def test_a_new_problem_in_an_exception_skill_still_fails(self) -> None:
+        travel = self.make_skill("travel-partner")
+        self.write(travel / "SKILL.md",
+                   "---\nname: travel-partner\ndescription: d\n---\nSee /Users/nunoaraujo/iCliGo/CLAUDE.md\n")
+        self.write(travel / "extra.md", "also /Users/someone/else/file\n")
+        self.assertFlagged(self.standalone(), "extra.md")
+
+    def test_a_second_machine_path_in_the_exception_file_still_fails(self) -> None:
+        travel = self.make_skill("travel-partner")
+        self.write(travel / "SKILL.md",
+                   "---\nname: travel-partner\ndescription: d\n---\n"
+                   "See /Users/nunoaraujo/iCliGo/CLAUDE.md\nand also /Users/someone/else/file\n")
+        result = self.standalone()
+        self.assertFlagged(result, "/Users/someone/else/file")
+        self.assertTrue(any("known exception" in ln and "iCliGo" in ln for ln in self.lines(result, "travel-partner")),
+                        result.stdout)
+
+    def test_the_same_known_path_repeated_stays_a_single_known_exception(self) -> None:
+        travel = self.make_skill("travel-partner")
+        self.write(travel / "SKILL.md",
+                   "---\nname: travel-partner\ndescription: d\n---\n"
+                   "See /Users/nunoaraujo/iCliGo/CLAUDE.md and `/Users/nunoaraujo/iCliGo/CLAUDE.md`.\n")
+        result = self.standalone()
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_real_repository_has_only_known_exceptions(self) -> None:
+        result = self.standalone(repo=REPO_ROOT)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse([ln for ln in result.stdout.splitlines() if ln.startswith("FAIL")], result.stdout)
+        for skill in ("plan-master", "travel-partner", "dotnet-master"):
+            with self.subTest(skill=skill):
+                self.assertTrue(any("known exception" in ln for ln in self.lines(result, skill)),
+                                result.stdout)
+        for skill in ("aws-master", "azure-master", "terraform-master"):
+            with self.subTest(skill=skill):
+                self.assertFalse(any("known exception" in ln for ln in self.lines(result, skill)),
+                                 result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

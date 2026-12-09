@@ -3,13 +3,14 @@
 Repository management tooling ([ADR 0008](../docs/adr/0008-management-tooling.md)).
 Python standard library only; no packages to install.
 
-Phase 1 provides two **read-only** commands. Nothing installs, adopts, repairs or
+Three **read-only** commands exist (`status` and `doctor` from Phase 1, `validate` from Phase 2). Nothing installs, adopts, repairs or
 removes components yet; that needs ownership tooling planned in
 [`../docs/roadmap.md`](../docs/roadmap.md).
 
 ```sh
 python3 tools/manage.py status   # repo components vs what is installed
 python3 tools/manage.py doctor   # prerequisites and platform capabilities
+python3 tools/manage.py validate # each skill's own validators (see below)
 ```
 
 On Windows, use the launcher you have (`py tools\manage.py status` or `python ...`).
@@ -24,7 +25,7 @@ release (3.15).
 
 ## Options
 
-Both commands accept the same options. Explicit options win over environment variables.
+`status` and `doctor` accept the same options (`validate` takes its own, below). Explicit options win over environment variables.
 
 | Option | Default |
 |---|---|
@@ -113,6 +114,62 @@ A missing optional or component-specific tool is reported without failing the co
 | 0 | All required prerequisites present |
 | 1 | A required prerequisite is missing (Python 3.11+, git, a valid repo root, a state directory outside provider directories) |
 | 2 | Usage error |
+
+## validate
+
+```sh
+python3 tools/manage.py validate                       # every skill
+python3 tools/manage.py validate aws-master            # one skill
+python3 tools/manage.py validate --strict              # stale references fail
+python3 tools/manage.py validate --standalone          # also check each skill as a lone copy
+python3 tools/manage.py validate --as-of 2026-12-09 --timeout 30
+```
+
+Runs, per skill under `skills/`, the scripts at two fixed paths and aggregates the
+results. It holds no domain rules; each skill owns its checks
+([ADR 0002](../docs/adr/0002-component-independence-and-domain-ownership.md)).
+
+| Path inside the skill | Contract |
+|---|---|
+| `scripts/validate_skill.py` | exit 0 valid, 1 invalid, anything else is an error |
+| `hooks/reference-freshness.py` | [ADR 0005](../docs/adr/0005-reference-freshness.md): accepts `--strict` and `--as-of` |
+
+Scripts run with the current Python, an explicit argument list (no shell), the skill as
+working directory, no bytecode writing and a per-script timeout (default 60 s). A script
+that is a symlink leaving its skill is not executed, and a skill directory that is itself a
+symlink resolving outside `skills/` is neither run nor scanned (`--standalone` fails it). Only `skills/` of the given
+repository is read; installed components and third-party files are never run. The
+timeout stops the script's own process; a grandchild it spawned may outlive it.
+
+| Status | Meaning |
+|---|---|
+| `PASS` | ran and succeeded |
+| `WARN` | stale references (default mode), or a known standalone exception |
+| `FAIL` | exit other than 0, a timeout, a script that would not start, or a standalone finding |
+| `SKIP` | not run because a prerequisite check did not pass or does not exist |
+| `UNAVAILABLE` | the skill has no such script. Never reported as a pass; the summary says the run is incomplete |
+
+Stale references are told apart from a pass by running the freshness script twice
+(default, then `--strict`), using only the contract's exit codes.
+
+`--standalone` adds, for each skill: `SKILL.md` with a matching name and a description,
+links that stay inside the skill and resolve, no escaping or dangling symlinks, no
+machine-specific paths (`/Users/<name>/`, `/home/<name>/`, `C:\Users\`; each distinct path is its own finding), no dependency on
+repository-root agents that the skill does not bundle, and the skill's own validator
+re-run on a copy in a temporary directory. Links inside fenced code blocks are ignored.
+Three recorded architectural exceptions (`KNOWN_EXCEPTIONS` in
+`tools/aisettings/standalone.py`) are reported as `WARN known exception`:
+`plan-master` (root `plan-*` agents), `travel-partner` (an intentional machine-specific
+path, two spellings of the same directory) and `dotnet-master` (a README link to `claude/model-policy.md`). A different
+problem in those skills still fails.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | No check failed. Warnings, skipped and unavailable checks do not fail the command |
+| 1 | At least one check failed |
+| 2 | Usage error (unknown skill, bad option, no skills found) |
+
+Not implemented: `--changed` (deferred, see the roadmap) and model-policy checks (Phase 9).
 
 ## Safety properties
 

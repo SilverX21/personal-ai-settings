@@ -35,4 +35,5 @@ isolated tests without new dependencies.
 ## Consequences
 
 - Supported Python versions: [`../../tools/README.md`](../../tools/README.md). Phase 1
-  delivers only the read-only `status` and `doctor` commands.
+  delivers the read-only `status` and `doctor` commands; Phase 2 adds the read-only
+  `validate` command. Nothing in the tooling installs, adopts or removes components yet.
