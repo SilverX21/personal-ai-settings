@@ -1,6 +1,6 @@
 # 0007 — Platform support and CI
 
-**Status:** Accepted
+**Status:** Superseded by [0012](0012-platform-support-without-hosted-macos-ci.md)
 
 ## Context
 

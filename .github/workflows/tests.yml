@@ -1,15 +1,13 @@
-# Isolated unit tests on macOS, Linux and Windows. Every test builds its own temporary
+# Isolated unit tests on Linux and Windows. Every test builds its own temporary
 # fixtures; nothing here runs install.sh, use.sh or manage.py against the runner's real
-# home directory, and no secrets are used.
+# home directory, and no secrets are used. macOS is tested locally, not here: hosted
+# macOS runners kept queuing or getting cancelled before starting (ADR 0012).
 name: tests
 
 on:
   push:
   pull_request:
   workflow_dispatch:
-  # Nightly full matrix: on push, macOS runs only 3.11 (see the matrix exclude below).
-  schedule:
-    - cron: "17 3 * * *"
 
 permissions:
   contents: read
@@ -22,16 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         # Oldest supported (security fixes scheduled until 2027-10, per devguide.python.org
         # on 2026-11-28; the date may move) and newest stable.
         python: ["3.11", "3.15"]
-        # Hosted macOS runners often queue for 5 to 15 minutes or get cancelled before
-        # starting, so a push asks for one macOS job instead of two. The nightly schedule,
-        # manual runs and pull requests keep the full matrix. "none" matches no entry.
-        exclude:
-          - os: macos-latest
-            python: ${{ github.event_name == 'push' && '3.15' || 'none' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

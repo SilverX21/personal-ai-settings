@@ -36,8 +36,9 @@ instead of restating it.
 | [0004](0004-third-party-lifecycle.md) | Third-party lifecycle through native managers | Accepted |
 | [0005](0005-reference-freshness.md) | Reference freshness | Accepted |
 | [0006](0006-safety-hooks.md) | Universal and domain-specific safety hooks | Accepted (hook language open) |
-| [0007](0007-platform-support-and-ci.md) | Platform support and CI | Accepted |
+| [0007](0007-platform-support-and-ci.md) | Platform support and CI | Superseded by 0012 |
 | [0008](0008-management-tooling.md) | Management tooling and state directory | Accepted |
 | [0009](0009-live-dotnet-master-v1-retained.md) | Live dotnet-master v1 retained until reconciliation | Accepted |
 | [0010](0010-python-for-legacy-installer-apply.md) | Python for legacy installer apply | Accepted |
 | [0011](0011-symlinked-install-directories-are-conflicts.md) | Symlinked skills/ and agents/ are conflicts | Accepted |
+| [0012](0012-platform-support-without-hosted-macos-ci.md) | Platform support without hosted macOS CI | Accepted |

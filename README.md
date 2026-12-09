@@ -29,7 +29,7 @@ AGENTS.md       kernel condensation (Agents.md spec). Tool extras live in adapte
 docs/           architecture decision records (adr/) and the roadmap
 tools/          read-only management tooling (manage.py status / doctor)
 tests/          isolated unit tests for tools/ and install.sh
-.github/        CI: the tests on macOS, Linux and Windows
+.github/        CI: the tests on Linux and Windows
 .githooks/      versioned git hooks (cspell gate on staged Markdown)
 install.sh      link this repo's skills and agents into ~/.claude (preview by default)
 use.sh          drop a preset into a project

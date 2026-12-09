@@ -35,8 +35,10 @@ changes) is complexity without a demonstrated need. Model-policy checks stay in 
 
 CI follow-up (2026-12-09): hosted macOS runners often queued 5 to 15 minutes or were
 cancelled before starting. Pinning `macos-15` and a `concurrency` block did not help in
-three test runs each, so both were dropped. A push now runs macOS on Python 3.11 only;
-a nightly schedule, manual runs and pull requests run the full matrix.
+three test runs each, so both were dropped. Running macOS on Python 3.11 only on push
+(`d994dd7`) did not help either: the job was cancelled unassigned twice. macOS was then
+removed from CI and is tested locally
+([ADR 0012](adr/0012-platform-support-without-hosted-macos-ci.md)).
 
 ### Phase 3 — Ownership records and install lifecycle
 
