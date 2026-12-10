@@ -4,35 +4,16 @@
 
 ## Context
 
-`aws-master`, `azure-master` and `terraform-master` each ship a
-`hooks/reference-freshness.py` that reads `last_reviewed:` dates from their references.
-The three scripts disagree on exit codes (aws and azure fail on stale references,
-terraform only warns), command-line flags, quoted dates, future dates and whether
-`README.md` is checked.
+The `hooks/reference-freshness.py` scripts in `aws-master`, `azure-master` and `terraform-master` read `last_reviewed:` dates but disagreed on exit codes, flags, quoted and future dates, and whether `README.md` is checked.
 
 ## Decision
 
 1. Freshness checks **warn by default** and **fail in strict mode**.
 2. Invalid freshness metadata is always an error.
-3. The default threshold is 45 days unless a domain-specific requirement justifies
-   another value.
-4. A consistent contract will cover date formats, quoted dates, future dates, missing or
-   invalid metadata, thresholds, CLI arguments, exit codes and reporting.
-5. Each domain keeps its own script ([0002](0002-component-independence-and-domain-ownership.md));
-   implementations do not have to be identical.
-6. A stale reference is not automatically wrong. Dates are never updated without
-   reviewing the underlying content.
-
-## Alternatives considered
-
-- **Fail on stale by default.** Rejected: staleness is a review signal, not a defect.
-- **One shared freshness script.** Rejected by 0002.
-
-## Rationale
-
-Warnings keep day-to-day work unblocked; strict mode gives a gate when one is wanted.
-
-## Contract (implemented)
+3. The default threshold is 45 days unless a domain-specific requirement justifies another value.
+4. One contract, implemented as tabled below, covers date formats, quoted and future dates, missing or invalid metadata, thresholds, CLI arguments, exit codes and reporting.
+5. Each domain keeps its own script ([0002](0002-component-independence-and-domain-ownership.md)); implementations do not have to be identical.
+6. A stale reference is not automatically wrong. Dates are never updated without reviewing the underlying content.
 
 | Topic | Rule |
 |---|---|
@@ -43,13 +24,16 @@ Warnings keep day-to-day work unblocked; strict mode gives a gate when one is wa
 | Exit 2 | invalid arguments (negative threshold, bad date), missing or empty reference directory, unreadable file |
 | Scope (domain decision) | aws and azure skip `README.md` index files; terraform checks every Markdown file under `references/` |
 
-Each skill's script implements this on its own. `tests/test_freshness_contract.py` runs
-the same cases against all three, so they cannot drift apart without a failing test.
+## Alternatives considered
+
+- **Fail on stale by default.** Rejected: staleness is a review signal, not a defect.
+- **One shared freshness script.** Rejected by 0002.
+
+## Rationale
+
+Warnings keep day-to-day work unblocked; strict mode gives a gate when one is wanted.
 
 ## Consequences
 
-- The scripts' stale exit code changed from 1 to 0 for aws and azure (warning by
-  default). No caller in this repository depends on it; the hook manifests only show the
-  command. External callers that relied on exit 1 for stale must add `--strict`.
-- `manage.py validate` runs the scripts with and without `--strict` to tell a warning
-  from a pass, using only the exit code.
+- aws and azure now exit 0 on stale (was 1). No caller in this repository depends on it; external callers that relied on exit 1 must add `--strict`.
+- `tests/test_freshness_contract.py` runs the same cases against all three scripts, so they cannot drift apart without a failing test. `manage.py validate` runs each script with and without `--strict` to tell a warning from a pass, using only the exit code.

@@ -27,7 +27,7 @@ prompts/        one-off prompts that generate or update a project's AGENTS.md
 templates/      copy-ready CLAUDE.md / Cursor / Copilot adapters (symlinks to cursor/, copilot/)
 AGENTS.md       kernel condensation (Agents.md spec). Tool extras live in adapters.
 docs/           architecture decision records (adr/) and the roadmap
-tools/          read-only management tooling (manage.py status / doctor)
+tools/          read-only management tooling (manage.py status / doctor / validate)
 tests/          isolated unit tests for tools/ and install.sh
 .github/        CI: the tests on Linux and Windows
 .githooks/      versioned git hooks (cspell gate on staged Markdown)
@@ -130,6 +130,7 @@ When you name a repo, update **additively**:
 | Edit a rule or skill                         | Just edit it here — `~/.claude` is symlinked, `git diff` shows it |
 | Install/remove a third-party skill or plugin | Use `npx skills` / `/plugin`, then `python3 third-party/refresh-manifest.py`, commit the diff |
 | Check installed state or drift               | `python3 tools/manage.py status` (read-only)                      |
+| Validate skills (own checks, freshness)      | `python3 tools/manage.py validate` (read-only; [usage](tools/README.md#validate)) |
 | Change settings.json                         | Copy it into `config/` by hand and note why in `config/README.md` |
 
 ---
