@@ -87,7 +87,7 @@ skills:
 | `dotnet-security`    | Deep OWASP/secrets/authz review                            | **Read-only**                       | `claude-sonnet-5-5` | `SECURITY-REPORT.md` |
 
 > **Model.** All five agents use `claude-sonnet-5-5`. Approved models, opt-in models and
-> platform limits: [`claude/model-policy.md`](../../claude/model-policy.md).
+> platform limits: [`best-practices/model-policy.md`](../../best-practices/model-policy.md).
 
 **Scoping rule for every agent:** work from the change set (`git diff --name-only`), not
 the repository. Never truncate a file list with `head` — a review that silently covers 50
