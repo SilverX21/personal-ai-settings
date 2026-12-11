@@ -2,7 +2,6 @@
 name: ci-monitor-subagent
 description: CI helper for /monitor-ci. Fetches CI status, retrieves fix details, or updates self-healing fixes. Executes one MCP tool call and returns the result.
 model: ["Claude Haiku 5.5 (copilot)", "Claude Haiku 5.5 (anthropic)", "GPT-6 Luna (copilot)", "GPT-6 Luna (openai)"]
-tools: [mcp__plugin_nx_nx-mcp__ci_information, mcp__plugin_nx_nx-mcp__update_self_healing_fix]
 ---
 
 # CI Monitor Subagent

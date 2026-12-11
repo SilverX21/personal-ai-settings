@@ -84,4 +84,4 @@ Third-party agents kept in `agents/`. Sources confirmed by comparing the body te
 | ci-monitor-subagent | nrwl/nx-ai-agents-config | `agents/ci-monitor-subagent.md` | MIT |
 | principal-software-engineer | github/awesome-copilot | `agents/principal-software-engineer.agent.md` | MIT |
 
-`ci-monitor-subagent` is limited to the two Nx MCP tools, as upstream. Upstream uses `allowed-tools:`, which Claude Code ignores for agents (tested); this copy uses `tools:`.
+`ci-monitor-subagent` has no tool limit here. Upstream limits it to two Nx MCP tools with `allowed-tools:` (Claude Code ignores that key for agents), and a `tools:` limit makes Claude Code refuse to spawn it when the Nx plugin is missing (tested). The body tells it to use only the Nx MCP tools and to reply `UNAVAILABLE` if they are absent.
