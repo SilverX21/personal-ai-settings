@@ -77,9 +77,11 @@ Not in the lock file: `graphify` (own install), `caveman` (plugin marketplace), 
 
 ## Agents
 
-Third-party agents kept in `agents/`. Source repos not confirmed; "likely" is a guess from the file's wording.
+Third-party agents kept in `agents/`. Sources confirmed by comparing the body text with the upstream file (2026-12-11). Front matter was changed locally (Copilot-style `model:`/`tools:`).
 
-| Agent | Likely source |
-| --- | --- |
-| ci-monitor-subagent | Nx (helper for its `/monitor-ci` command) |
-| principal-software-engineer | GitHub awesome-copilot |
+| Agent | Source | Upstream file | Licence |
+| --- | --- | --- | --- |
+| ci-monitor-subagent | nrwl/nx-ai-agents-config | `agents/ci-monitor-subagent.md` | MIT |
+| principal-software-engineer | github/awesome-copilot | `agents/principal-software-engineer.agent.md` | MIT |
+
+`ci-monitor-subagent` upstream limits itself to Nx MCP tools with `allowed-tools:`; this copy has no such limit.
