@@ -1,0 +1,76 @@
+# Upstream skills I use
+
+Not stored here. Most are installed with `npx skills` (lock file: `~/.agents/.skill-lock.json`).
+Listed so `works-with:` links in this repo have somewhere to point. Edit by hand when you add or remove one.
+Snapshot 2026-12-11.
+
+## mattpocock/skills (40)
+
+Source: https://github.com/mattpocock/skills (checked at commit 5bcbaba, plugin v1.3.2).
+The Claude plugin (`mattpocock-skills`) ships only the 27 marked "yes"; `misc` and
+`in-progress` come only via `npx skills`. Don't install both the plugin and `npx skills`
+for the same skills: you get each twice.
+My lock file has 38 of the 40: missing `perfect-docs` and `software-factory` (both in-progress).
+
+"Uses" = other skills named in its SKILL.md; install those too for it to work fully.
+
+| Skill | Group | In plugin | Uses |
+| --- | --- | --- | --- |
+| ask-matt | engineering | yes | (most skills; it is the guide) |
+| code-review | engineering | yes | setup-matt-pocock-skills, implement |
+| codebase-design | engineering | yes |  |
+| diagnosing-bugs | engineering | yes |  |
+| domain-modeling | engineering | yes |  |
+| grill-with-docs | engineering | yes | domain-modeling, grilling |
+| implement | engineering | yes | code-review, tdd |
+| implement-spec | engineering | yes | research, setup-matt-pocock-skills, code-review, to-tickets, to-spec, implement, tdd |
+| improve-codebase-architecture | engineering | yes | domain-modeling, codebase-design, grilling |
+| pr | engineering | yes |  |
+| prototype | engineering | yes |  |
+| research | engineering | yes |  |
+| retro | engineering | yes | writing-for-agents |
+| setup-matt-pocock-skills | engineering | yes | to-tickets, to-spec, triage, pr |
+| tdd | engineering | yes | code-review, codebase-design |
+| to-spec | engineering | yes | setup-matt-pocock-skills, triage, prototype |
+| to-tickets | engineering | yes | setup-matt-pocock-skills, triage, prototype |
+| triage | engineering | yes | domain-modeling, setup-matt-pocock-skills, grilling |
+| wayfinder | engineering | yes | research, domain-modeling, setup-matt-pocock-skills, triage, prototype, grilling |
+| wizard | engineering | yes |  |
+| grill-me | productivity | yes | grilling |
+| grilling | productivity | yes |  |
+| handoff | productivity | yes |  |
+| teach | productivity | yes |  |
+| to-questionnaire | productivity | yes |  |
+| wait-what | productivity | yes |  |
+| writing-for-agents | productivity | yes |  |
+| git-guardrails-claude-code | misc | no |  |
+| migrate-to-shoehorn | misc | no |  |
+| scaffold-exercises | misc | no |  |
+| setup-pre-commit | misc | no |  |
+| chief-of-staff | in-progress | no | research, to-tickets, to-spec, retro, implement, implement-spec, writing-for-agents |
+| claude-handoff | in-progress | no | handoff |
+| loop-me | in-progress | no | grilling |
+| perfect-docs | in-progress | no |  |
+| setup-ts-deep-modules | in-progress | no | codebase-design |
+| software-factory | in-progress | no | research, implement |
+| writing-beats | in-progress | no |  |
+| writing-fragments | in-progress | no | grilling |
+| writing-shape | in-progress | no | grilling |
+
+## Other sources
+
+| Repo | Skills |
+| --- | --- |
+| Leonxlnx/taste-skill | design-taste-frontend |
+| ayghri/i-have-adhd | i-have-adhd |
+| cloudflare/security-audit-skill | security-audit |
+| hashicorp/agent-skills | aws-ami-builder, azure-image-builder, azure-verified-modules, new-terraform-provider, provider-actions, provider-docs, provider-resources, provider-test-patterns, push-to-registry, refactor-module, terraform-search-import, terraform-stacks, terraform-style-guide, terraform-test |
+| microsoft/azure-skills | airunway-aks-setup, appinsights-instrumentation, azure-ai, azure-aigateway, azure-app-onboard, azure-app-onboard-prereq, azure-appservice-deploy, azure-cloud-migrate, azure-compliance, azure-compute, azure-deploy, azure-diagnostics, azure-enterprise-infra-planner, azure-kubernetes, azure-kusto, azure-messaging, azure-prepare, azure-quotas, azure-reliability, azure-resource-lookup, azure-resource-visualizer, azure-storage, azure-upgrade, azure-validate, discover-azure-skills, entra-agent-id, entra-app-registration, microsoft-foundry |
+| pbakaus/impeccable | impeccable |
+| stablyai/orca | orca-cli, orchestration |
+| supabase/agent-skills | supabase-postgres-best-practices |
+| tt-a1i/archify | archify |
+| vercel-labs/agent-skills | vercel-composition-patterns, vercel-react-best-practices, vercel-react-native-skills, vercel-react-view-transitions |
+| vercel-labs/skills | find-skills |
+
+Not in the lock file: `graphify` (own install), `caveman` (plugin marketplace).
