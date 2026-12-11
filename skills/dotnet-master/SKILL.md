@@ -1141,3 +1141,4 @@ Load on demand — not part of the baseline context.
 
 - `references/antipatterns.md` — full anti-patterns list (load for code review)
 - `references/csharp-14.md` — C# 14 language features (load when using them)
+- `references/dotnet-cli.md` — dotnet CLI cheat sheet (load for CLI, EF, user-secrets commands)
