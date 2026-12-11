@@ -17,7 +17,7 @@ Check `docs/reviews/` for open `NNN-review.md` files.
 
 1. Fetch current docs for every package in the diff (official docs, or a docs
    MCP if the tool has one)
-2. Score each finding **0–10** — lower is worse
+2. Score each finding **1–5 stars** by severity (table below) — fewer stars is worse
 3. Look for: security holes · correctness bugs · accessibility violations ·
    anti-patterns · dead code · performance issues
 
@@ -44,11 +44,11 @@ Types: `security` · `general bug` · `business-logic bug` · `logic bug` ·
 
 | Severity | Score | Examples |
 |----------|-------|----------|
-| Critical | 0–2 | Open redirect, auth bypass, XSS, SQL injection |
-| High | 3–4 | PII leak, missing validation, broken a11y on core flows |
-| Medium | 5–6 | Dead code, inconsistent validation, missing error states |
-| Low | 7–8 | Anti-patterns, minor perf issues, style inconsistency |
-| Clean | 9–10 | No issue |
+| Critical | ★☆☆☆☆ (1) | Open redirect, auth bypass, XSS, SQL injection |
+| High | ★★☆☆☆ (2) | PII leak, missing validation, broken a11y on core flows |
+| Medium | ★★★☆☆ (3) | Dead code, inconsistent validation, missing error states |
+| Low | ★★★★☆ (4) | Anti-patterns, minor perf issues, style inconsistency |
+| Clean | ★★★★★ (5) | No issue |
 
 ---
 
@@ -58,7 +58,7 @@ Save to `docs/reviews/NNN-review.md`. Required fields:
 
 - Date
 - Scope (what was reviewed)
-- Overall quality score (0–10 average)
+- Overall quality score (1–5 stars, average of the findings; 5 = ship as is)
 - % of findings resolved vs. the prior review
 - Findings table (above)
 - Fix order by priority
