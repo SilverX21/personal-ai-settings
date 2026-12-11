@@ -86,7 +86,8 @@ The table above is a snapshot. The live catalog is the output of `./install.sh`.
 5. If it prints `STOP: something already exists at the destination`, nothing was linked.
    Go to Part E, then run step 4 again.
 
-6. Start a new Claude Code session. Agents and skills added mid-session may not show up.
+6. Use it. A session that is already open picks up new agents on its next turn, so no
+   restart is needed. If an agent is still missing, start a new session.
 
 ### Part D: Check it worked
 
@@ -98,8 +99,14 @@ The table above is a snapshot. The live catalog is the output of `./install.sh`.
 
    Expected: the items you installed show `linked`.
 
-8. In Claude Code, run `/agents`. Installed agents appear there. Skills appear in the skills
-   list and load by their description.
+8. Confirm Claude Code sees the agents (`/agents` no longer exists). Run in a normal terminal:
+
+   ```sh
+   claude -p hi --output-format stream-json --verbose --max-turns 1 | grep -o '"agents":\[[^]]*\]'
+   ```
+
+   Expected: a list that includes your installed agent names. Or ask Claude "which
+   subagents are available?". Skills load by their `description`; ask for one by name to test it.
 
 ### Part E: Update, conflicts and removal
 
@@ -139,7 +146,7 @@ The table above is a snapshot. The live catalog is the output of `./install.sh`.
 
     Clean up with `./install.sh --remove plan-master` using the same variable, then `rm -r /tmp/claude-test`.
 
-**Done when:** `./install.sh` shows `linked` for every item you chose and `/agents` lists the agents.
+**Done when:** `./install.sh` shows `linked` for every item you chose and the step 8 command lists your agents.
 
 `./install.sh --help` prints the script's own usage.
 
