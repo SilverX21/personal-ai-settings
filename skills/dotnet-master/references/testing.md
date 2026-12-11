@@ -16,7 +16,7 @@
 >
 > **Stay on AutoFixture 4.x.** As of August 2026, 4.x is the stable line
 > (`AutoFixture` / `AutoFixture.AutoNSubstitute` 4.18.1, `AutoFixture.Xunit3` 4.19.0);
-> **5.0.0 has only ever shipped as `-preview`**, so it is barred by the NuGet policy above.
+> **5.0.0 has only ever shipped as `-preview`**, so it is barred by the NuGet policy in `project-build.md`.
 > Minor-version skew *between* AutoFixture family packages is normal — don't force them to
 > a single version. 4.x targets netstandard2.0/net8.0 and runs fine on .NET 10.
 

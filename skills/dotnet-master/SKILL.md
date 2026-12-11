@@ -52,7 +52,7 @@ not defects.
 5. **Never recommend anything prerelease.** Preview/experimental **APIs** ship inside the
    stable SDK and are opt-in per feature — flag them as preview and let the owner choose.
    Prerelease **NuGet packages** are a different matter: they are forbidden outright (see
-   NuGet policy). Don't blur the two.
+   NuGet policy in `references/project-build.md`). Don't blur the two.
 6. **Prefer official Microsoft documentation** for version-sensitive behavior over blog
    posts or memory.
 
@@ -72,7 +72,7 @@ not defects.
 - **DRY** — with judgment; some duplication beats the wrong abstraction
 - **Fail Fast** — validate at trust boundaries and reject bad input immediately. *How* you
   report the failure depends on the layer: expected/business failures return `ErrorOr`,
-  programmer errors and broken invariants throw (see Error Handling).
+  programmer errors and broken invariants throw (see `references/error-handling.md`).
 - **Boy Scout Rule** — scoped to the files the task already touches
 
 ### Avoid over-engineering
@@ -96,7 +96,7 @@ Sensible defaults, **not requirements** — a project's existing choices win.
 | Validation | FluentValidation, or `IValidatableObject` / DataAnnotations for simple cases | |
 | Result type | `ErrorOr` | Or a minimal hand-rolled `Result<T>` if the dependency isn't allowed — one type per solution |
 | Resilience | `Microsoft.Extensions.Http.Resilience` | Wraps Polly; prefer it over raw Polly for HTTP |
-| Testing | xUnit + NSubstitute + Testcontainers | See Testing |
+| Testing | xUnit + NSubstitute + Testcontainers | See `references/testing.md` |
 
 ---
 
@@ -796,8 +796,4 @@ Load on demand — not part of the baseline context.
 
 - `references/antipatterns.md` — full anti-patterns list (load for code review)
 - `references/csharp-14.md` — C# 14 language features (load when using them)
-- `references/project-build.md` — project and build configuration
-- `references/time.md` — DateTime, DateTimeOffset, TimeProvider
-- `references/error-handling.md` — ErrorOr and error contracts
-- `references/testing.md` — test stack and conventions
 - `references/dotnet-cli.md` — dotnet CLI cheat sheet (load for CLI, EF, user-secrets commands)

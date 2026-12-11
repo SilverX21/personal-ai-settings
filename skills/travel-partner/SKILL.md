@@ -1,7 +1,7 @@
 ---
 name: travel-partner
 description: >-
-  Guia do Travel Partner iCliGo para clientes e para crescer o negócio. Usar para: qualificar pedidos de viagem; preparar orçamento, proposta, itinerário, comparação de hotéis ou voos baratos em datas flexíveis; tratar objeções, follow-up e fecho de venda; campanhas e ideias para vender mais; construir equipa (Be a Pro, Go Pro): lista de contactos, convite, apresentação, objeções de parceiros, mentoria de novos membros.
+  Guia do Travel Partner iCliGo para clientes e para crescer o negócio. Usar para: qualificar pedidos de viagem; preparar orçamento, proposta, itinerário, comparação de hotéis ou voos baratos em datas flexíveis; tratar objeções, follow-up e fecho de venda; campanhas e ideias para vender mais; construir equipa (curso Be a Pro, livro Go Pro de Eric Worre): lista de contactos, conversar com o FORM, convite, apresentação ou fecho depois do webinar, convidar para um evento, mentorar novos membros, responder às objeções de potenciais parceiros ("não tenho tempo", "é caro", "é pirâmide").
 ---
 
 # Travel Partner iCliGo
