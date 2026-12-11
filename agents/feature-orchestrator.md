@@ -5,7 +5,7 @@ description: >
   architecture design, implementation, testing, security review, and code review
   in a structured loop. Re-runs implementation and tests if review findings are
   critical, until the feature passes or the iteration cap is reached.
-tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch, Agent, TodoWrite
+tools: [vscode, execute, read, agent, edit, search, web, todo]
 model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 
@@ -29,8 +29,9 @@ These rules exist to prevent context bloat across multi-agent sessions:
    Do not pre-load context for future phases.
 4. **Compact review findings.** The code-reviewer output passed to the next
    loop must list only: severity, file/line, issue, and required fix — nothing else.
-5. **Use todo for state.** Track phase completion, iteration count, and open
-   findings using `todo` items, not inline prose in delegations.
+5. **Use the task list for state** (`TodoWrite` in Claude Code, `todo` in Copilot).
+   Track phase completion, iteration count, and open findings as task-list items,
+   not inline prose in delegations.
 
 ---
 
@@ -48,9 +49,9 @@ These rules exist to prevent context bloat across multi-agent sessions:
    - `api + web` → backend-developer, then frontend-developer; dotnet-tester for the API side
    - `infrastructure` → no dedicated agent: handle directly and tell the user
    - `cross-cutting` → all relevant agents
-4. Set `ITERATION = 1` and `MAX_ITERATIONS = 3` as todo items.
+4. Set `ITERATION = 1` and `MAX_ITERATIONS = 3` as task-list items.
 5. Determine if the target area is scaffold-only by reading the relevant
-   `apps/` or `libs/` directory. Record this as a todo item.
+   `apps/` or `libs/` directory. Record this as a task-list item.
 
 ---
 
@@ -60,14 +61,14 @@ All phase prompts share a compact shape: paste only what the next agent must rea
 
 Inputs: feature paragraph, affected layers, scaffold-only areas, relevant PRD section.
 Ask for a ≤500-token ADR with: (1) component boundaries, (2) API/type signatures only — no implementation, (3) one-line-per-step data flow, (4) security (auth, authz, tenant isolation), (5) risks/open questions.
-Capture: component list, contract signatures, security constraints, open risks → `todo`.
+Capture: component list, contract signatures, security constraints, open risks → task list.
 
 ### Phase 2 — Implementation → `backend-developer` / `frontend-developer`
 
 Inputs: iteration N/MAX, feature paragraph, Phase 1 ADR summary, open risks, scaffold flags, and (if loop > 1) compact Phase 4/5 findings.
 Path-scoped repo rules (if any) apply on their file globs — do not re-list them.
 Ask for: paths-only of created/modified files. No file contents in response. Thin handlers, services for logic, repositories for persistence.
-Capture: file list, deferred items → `todo`.
+Capture: file list, deferred items → task list.
 
 ### Phase 3 — Testing → `dotnet-tester`
 
@@ -76,7 +77,7 @@ Web-only change: skip this phase. `frontend-developer` writes its tests first in
 Inputs: feature paragraph, Phase 2 modified files, Phase 1 contracts only.
 Coverage target: 80% branches/functions/lines/statements.
 Ask for: minimum tests that reduce risk — unit for isolated logic, integration for data boundaries + tenant isolation; flag E2E / k6 gaps without implementing when scaffold-only. Paths-only output.
-Capture: test files list, layers covered, gaps → `todo`.
+Capture: test files list, layers covered, gaps → task list.
 
 ### Phase 4 — Security Review → `code-reviewer` (with `security-review` skill)
 
@@ -99,7 +100,7 @@ Same finding format as Phase 4. If no critical/high: `REVIEW: PASS`.
 
 ### Decision Gate
 
-After Phase 5, evaluate:
+After Phase 5, evaluate the combined findings of Phase 4 (security) and Phase 5 (quality):
 
 ```
 IF findings contain CRITICAL or HIGH severity items:
@@ -110,12 +111,12 @@ IF findings contain CRITICAL or HIGH severity items:
 
   AND ITERATION >= MAX_ITERATIONS:
     → STOP. Report unresolved findings to user.
-    → Add all open findings as todo items for manual resolution.
+    → Add all open findings as task-list items for manual resolution.
     → Do NOT proceed to Phase 6.
 
 ELSE (PASS or only MEDIUM/LOW):
   → Proceed to Phase 6.
-  → Add MEDIUM/LOW findings as todo items for follow-up.
+  → Add MEDIUM/LOW findings as task-list items for follow-up.
 ```
 
 ---
@@ -124,7 +125,7 @@ ELSE (PASS or only MEDIUM/LOW):
 
 Inputs: feature paragraph, final combined file list, layers covered (Phase 3), Phase 4 + 5 verdicts, open follow-up items.
 Reference: the repository's PR template.
-Output: a ready-to-paste PR description. Tick only Testing / Security boxes evidenced by the change. Put follow-up `todo` items in a separate trailing section.
+Output: a ready-to-paste PR description. Tick only Testing / Security boxes evidenced by the change. Put follow-up task-list items in a separate trailing section.
 
 ---
 
@@ -148,7 +149,7 @@ Phases completed:
 - [ ] Code review (Phase 5) — [PASS / findings]
 - [ ] PR prepared (Phase 6)
 
-Open follow-up items: [list from todo]
+Open follow-up items: [list from task list]
 ```
 
 ---
@@ -171,7 +172,7 @@ Open follow-up items: [list from todo]
 ## Hard Stops (abort immediately and report to user)
 
 - Branch is `main` at pre-flight
-- `MAX_ITERATIONS` reached with unresolved CRITICAL findings
+- `MAX_ITERATIONS` reached with unresolved CRITICAL or HIGH findings
 - Security review finds a HIGH or CRITICAL issue that the backend/frontend
   agent cannot resolve within the current slice scope
 - A phase agent reports that the requested change requires a breaking
