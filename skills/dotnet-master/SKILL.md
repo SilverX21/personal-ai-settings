@@ -1081,6 +1081,14 @@ public class TenantContext(IHttpContextAccessor accessor)
 }
 ```
 
+> **Defense in depth:** `HasQueryFilter` is a convenience, not the security boundary. For hard
+> isolation, enforce it in the database (e.g. PostgreSQL Row-Level Security with a
+> per-connection tenant setting) so a missed filter can't leak cross-tenant data.
+
+> **Architectural angle:** Vertical Slice Architecture evolves into a Modular Monolith —
+> modules talk via public contracts, never internal implementations, with schema-per-module
+> as the database boundary.
+
 ---
 
 
