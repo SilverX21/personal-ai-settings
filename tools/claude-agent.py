@@ -76,7 +76,7 @@ def claude_model(entries):
 def claude_tools(entries):
     out = []
     for e in entries:
-        if e[:1].isupper():  # already a Claude tool name
+        if e[:1].isupper() or e.startswith("mcp__"):  # already a Claude tool name
             names = [e]
         else:
             names = TOOL_MAP.get(e.split("/")[0], [])

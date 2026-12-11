@@ -84,4 +84,4 @@ Third-party agents kept in `agents/`. Sources confirmed by comparing the body te
 | ci-monitor-subagent | nrwl/nx-ai-agents-config | `agents/ci-monitor-subagent.md` | MIT |
 | principal-software-engineer | github/awesome-copilot | `agents/principal-software-engineer.agent.md` | MIT |
 
-`ci-monitor-subagent` upstream limits itself to Nx MCP tools with `allowed-tools:`; this copy has no such limit.
+`ci-monitor-subagent` is limited to the two Nx MCP tools, as upstream. Upstream uses `allowed-tools:`, which Claude Code ignores for agents (tested); this copy uses `tools:`.
