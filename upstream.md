@@ -70,7 +70,7 @@ My lock file has 38 of the 40: missing `perfect-docs` and `software-factory` (bo
 | stablyai/orca | orca-cli, orchestration |
 | supabase/agent-skills | supabase-postgres-best-practices |
 | tt-a1i/archify | archify |
-| vercel-labs/agent-skills | vercel-composition-patterns, vercel-react-best-practices, vercel-react-native-skills, vercel-react-view-transitions |
+| vercel-labs/agent-skills | vercel-composition-patterns, vercel-react-best-practices, vercel-react-native-skills, vercel-react-view-transitions, web-design-guidelines |
 | vercel-labs/skills | find-skills |
 
-Not in the lock file: `graphify` (own install), `caveman` (plugin marketplace).
+Not in the lock file: `graphify` (own install), `caveman` (plugin marketplace), `web-design-guidelines` (installed outside `npx skills`; Vercel-authored, source repo unconfirmed).
