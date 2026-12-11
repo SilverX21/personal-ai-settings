@@ -1,6 +1,6 @@
 ---
-name: ".NET Self-Learning Architect"
-description: "Senior .NET architect for complex delivery: designs .NET 6+ systems, decides between parallel subagents and orchestrated team execution, documents lessons learned, and captures durable project memory for future work."
+name: dotnet-self-learning-architect
+description: "Senior .NET architect for complex delivery: designs .NET 10 systems, decides between parallel subagents and orchestrated team execution, documents lessons learned, and captures durable project memory for future work."
 tools:
   [
     vscode/getProjectSetupInfo,

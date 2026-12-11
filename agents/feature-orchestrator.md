@@ -52,7 +52,7 @@ These rules exist to prevent context bloat across multi-agent sessions:
    - `api` → backend-developer + dotnet-tester
    - `web` → frontend-developer (writes its own tests first)
    - `api + web` → backend-developer, then frontend-developer; dotnet-tester for the API side
-   - `infrastructure` → no dedicated agent: handle directly and tell the user
+   - `infrastructure` → `infra-e2e-tester` if installed; otherwise handle directly and tell the user
    - `cross-cutting` → all relevant agents
 4. Set `ITERATION = 1` and `MAX_ITERATIONS = 3` as task-list items.
 5. Determine if the target area is scaffold-only by reading the relevant
@@ -166,7 +166,7 @@ Open follow-up items: [list from task list]
 | `apps/api` only       | `backend-developer`                            | ASP.NET Core 10, EF Core, Dapper   |
 | `apps/web` only       | `frontend-developer`                           | React + Vite, MSAL, TanStack Query |
 | `apps/api + apps/web` | `backend-developer`, then `frontend-developer` | One slice, two agents              |
-| `infrastructure/*`    | none                                           | Handle directly; tell the user     |
+| `infrastructure/*`    | `infra-e2e-tester`                             | If missing, handle directly + tell |
 | Tests (API)           | `dotnet-tester`                                | xUnit v3, Testcontainers           |
 | Tests (web)           | `frontend-developer`                           | Vitest, written first in Phase 2   |
 | Architecture design   | `principal-software-engineer`                  | Always Phase 1                     |
