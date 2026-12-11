@@ -9,7 +9,7 @@ description: >
   Not a general-purpose software-engineering skill — do not load it for work that is not
   .NET.
 metadata:
-  requires: dotnet-architect, dotnet-implementer, dotnet-tester, dotnet-reviewer, dotnet-security
+  works-with: dotnet-architect, dotnet-implementer, dotnet-tester, dotnet-reviewer, dotnet-security
 ---
 
 # .NET Master

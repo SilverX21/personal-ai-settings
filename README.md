@@ -47,7 +47,7 @@ catalog: it prints both columns. Current links:
 | --- | --- | --- |
 | `plan-master` (skill) | `plan-explorer`, `plan-code`, `plan-tests`, `plan-docs` | `grilling` (upstream) |
 | `plan-code`, `plan-tests`, `plan-docs` | `plan-explorer` (writes the brief they read) | `plan-master` |
-| `dotnet-master` (skill) | its 5 agents: `dotnet-architect`, `-implementer`, `-tester`, `-reviewer`, `-security` | |
+| `dotnet-master` (skill) | | its 5 agents (optional): `dotnet-architect`, `-implementer`, `-tester`, `-reviewer`, `-security` |
 | each `dotnet-*` agent | `dotnet-master` | the neighbouring agents in the pipeline |
 
 ## Add a skill, agent or prompt
