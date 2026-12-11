@@ -1,1 +1,0 @@
-../../../../rules/communication-style.md

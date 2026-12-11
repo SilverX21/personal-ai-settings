@@ -1,1 +1,0 @@
-../../../../claude/model-policy.md

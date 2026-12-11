@@ -1,217 +1,171 @@
 #!/usr/bin/env bash
-# Legacy installer, safe mode. Links first-party skills and agents into the Claude
-# configuration directory as symlinks to this repo.
+# Link skills and agents from this repo into ~/.claude (or $CLAUDE_CONFIG_DIR).
 #
-#   ./install.sh            preview: print what would happen, change nothing
-#   ./install.sh --apply    create links that are missing; set this repo's core.hooksPath
+#   ./install.sh                  list everything: type, links, status
+#   ./install.sh NAME [NAME...]   install them plus everything they `requires:`
+#   ./install.sh --remove NAME... remove links this script made (never real files)
 #
-# It never replaces, moves or removes anything that already exists (real directories,
-# files, symlinks pointing elsewhere, dangling symlinks): those are reported as
-# conflicts and left alone. It never writes native lock files and never installs
-# third-party components; those belong to their native managers (docs/adr/0004).
-# Adopting existing installs needs ownership tooling that does not exist yet
-# (docs/adr/0003). For a read-only report, run: python3 tools/manage.py status
-#
-# Filesystem trust (see tools/README.md, "Legacy installer"):
-# - The configuration root ($CLAUDE_CONFIG_DIR, else ~/.claude) and its ancestors are
-#   trusted as given, symlinks and platform aliases included.
-# - skills/ and agents/ below the root must be real directories. A symlink, dangling
-#   link or file there is reported and that section is skipped.
-# - --apply creates each link with symlinkat(2) inside the parent opened with
-#   O_NOFOLLOW, through `python3 -I -S`. It fails if anything appears at the name or
-#   the parent is swapped. Without a usable python3, --apply stops before any change.
-#
-# Side effect of --apply: sets core.hooksPath=.githooks in this repo's own .git/config,
-# only when no value is set at any scope. Existing values are reported, never changed.
-#
-# Exit codes: 0 no problems · 1 conflicts or errors reported · 2 usage error (including
-# a relative CLAUDE_CONFIG_DIR, or --apply without a usable python3).
+# Links are declared in each file's frontmatter, one line each, comma separated:
+#   requires:   installed together with it (resolved recursively)
+#   works-with: related, shown but not installed
+# Installing = a symlink into this repo, so editing here changes the live setup.
+# Existing files are never overwritten: any conflict stops everything, nothing is linked.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
-# Prints the header from line 2 through the `--apply` usage line, so editing the
-# header text does not break --help.
-usage() { sed -n '2,/^#   \.\/install\.sh --apply/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
-
-APPLY=0
-case "$#:${1:-}" in
-  0:) ;;
-  1:--apply) APPLY=1 ;;
-  1:-h|1:--help) usage; exit 0 ;;
-  1:--link-only)
-    echo "install.sh: --link-only was removed. Third-party installs are no longer performed," >&2
-    echo "so plain './install.sh' (preview) or './install.sh --apply' already skip the network." >&2
-    exit 2 ;;
-  *) usage >&2; exit 2 ;;
-esac
-
-# A relative value would resolve against the cwd, and tools/manage.py ignores it, so the
-# two would disagree about the target. Fail fast instead of guessing.
-case "$CLAUDE" in
-  /*) ;;
-  *) echo "install.sh: CLAUDE_CONFIG_DIR must be an absolute path (got '$CLAUDE')." >&2; exit 2 ;;
-esac
-
-# `ln -s src dest` links INSIDE dest when dest is a directory, and no portable ln flag
-# prevents that (BSD ln has no -T), so a check-then-ln always leaves a race. symlink(2)
-# never does: it fails if anything exists at the name. The parent is opened with
-# O_NOFOLLOW so a parent swapped for a symlink is refused, not followed.
-# Exit: 0 created · 3 name exists · 4 parent not a plain directory · 5 other error.
-IFS= read -r -d '' LINK_HELPER <<'PY' || true
-import errno, os, sys
-src, parent, name = sys.argv[1:4]
-try:
-    fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-except OSError as exc:
-    print(exc.strerror, file=sys.stderr)
-    sys.exit(4 if exc.errno in (errno.ELOOP, errno.ENOTDIR, errno.ENOENT) else 5)
-try:
-    os.symlink(src, name, dir_fd=fd)
-except FileExistsError:
-    sys.exit(3)
-except OSError as exc:
-    print(exc.strerror, file=sys.stderr)
-    sys.exit(5)
-finally:
-    os.close(fd)
-PY
-PYTHON=""
-if [ "$APPLY" -eq 1 ]; then
-  PROBE='import os, sys; sys.exit(0 if os.symlink in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW") else 1)'
-  if ! PYTHON="$(command -v python3)" || ! "$PYTHON" -I -S -c "$PROBE" >/dev/null 2>&1; then
-    echo "install.sh: --apply needs python3 with symlinkat and O_NOFOLLOW to create links safely." >&2
-    echo "Nothing was changed. Preview (./install.sh) works without it." >&2
-    exit 2
-  fi
-fi
-
-info()    { printf '  %-12s %s\n' "$1" "$2"; }
-PROBLEMS=0
-problem() { PROBLEMS=$((PROBLEMS + 1)); printf '  %-12s %s  (%s)\n' "$1" "$2" "$3"; }
-conflict() { problem "conflict" "$1" "$2"; }
-
-# The root is trusted as given; follows links on purpose (dotfiles, /var on macOS).
-root_ready() {
-  if [ -d "$CLAUDE" ]; then return 0; fi
-  if [ -L "$CLAUDE" ]; then conflict "$CLAUDE" "dangling symlink; nothing linked"; return 1; fi
-  if [ -e "$CLAUDE" ]; then conflict "$CLAUDE" "not a directory; nothing linked"; return 1; fi
-  if [ "$APPLY" -eq 0 ]; then info "would create" "$CLAUDE"; return 0; fi
-  local err
-  if ! err="$(mkdir -p "$CLAUDE" 2>&1)"; then conflict "$CLAUDE" "could not create: $err"; return 1; fi
-  info "created" "$CLAUDE"
+# --- repo layout -----------------------------------------------------------------
+# skills/<name>/  ->  $CLAUDE/skills/<name>
+# agents/<name>.md -> $CLAUDE/agents/<name>.md
+src_of() {
+  if [ -d "$REPO/skills/$1" ]; then echo "$REPO/skills/$1"
+  elif [ -f "$REPO/agents/$1.md" ]; then echo "$REPO/agents/$1.md"
+  else return 1; fi
 }
-
-# skills/ and agents/ below the root must be real directories, never redirected.
-section_ready() {
-  local dir="$1" err
-  if [ -L "$dir" ]; then
-    if [ -e "$dir" ]; then conflict "$dir" "symlinked directory (unexpected redirection); section skipped"
-    else conflict "$dir" "dangling symlink; section skipped"; fi
-    return 1
-  fi
-  if [ -d "$dir" ]; then return 0; fi
-  if [ -e "$dir" ]; then conflict "$dir" "not a directory; section skipped"; return 1; fi
-  if [ "$APPLY" -eq 0 ]; then info "would create" "$dir"; return 0; fi
-  # Plain mkdir: fails if anything appeared meanwhile, instead of reusing it.
-  if ! err="$(mkdir "$dir" 2>&1)"; then conflict "$dir" "could not create: $err; section skipped"; return 1; fi
-  info "created" "$dir"
-}
-
-# Link src -> dest only when nothing exists at dest. Anything already there is reported.
-link() {
-  local src="${1%/}" dest="$2" current err rc=0
-  if [ -L "$dest" ]; then
-    current="$(readlink "$dest")"
-    # Earlier versions of this script linked "<src>/" with a trailing slash.
-    if [ "${current%/}" = "$src" ]; then info "ok" "$dest"; return; fi
-    if [ -e "$dest" ]; then conflict "$dest" "symlink points elsewhere: $current"
-    else conflict "$dest" "dangling symlink: $current"; fi
-    return
-  fi
-  if [ -d "$dest" ]; then conflict "$dest" "existing directory, not replaced"; return; fi
-  if [ -e "$dest" ]; then conflict "$dest" "existing file, not replaced"; return; fi
-
-  if [ "$APPLY" -eq 0 ]; then info "would link" "$dest"; return; fi
-  err="$("$PYTHON" -I -S -c "$LINK_HELPER" "$src" "$(dirname "$dest")" "$(basename "$dest")" 2>&1)" || rc=$?
-  case "$rc" in
-    0) info "linked" "$dest" ;;
-    3) conflict "$dest" "appeared during run, not replaced" ;;
-    4) conflict "$dest" "parent directory changed during run ($err); not linked" ;;
-    *) problem "error" "$dest" "could not create link: ${err:-exit $rc}" ;;
+kind_of() { case "$1" in "$REPO"/skills/*) echo skill;; *) echo agent;; esac; }
+dst_of() {
+  case "$(kind_of "$2")" in
+    skill) echo "$CLAUDE/skills/$1";;
+    agent) echo "$CLAUDE/agents/$1.md";;
   esac
 }
-
-if [ "$APPLY" -eq 1 ]; then echo "==> Applying (only missing links are created)"
-else echo "==> Preview only — nothing will change. Re-run with --apply to create missing links."; fi
-
-ROOT_OK=0
-root_ready && ROOT_OK=1
-
-echo "==> First-party skills -> $CLAUDE/skills"
-if [ "$ROOT_OK" -eq 1 ] && section_ready "$CLAUDE/skills"; then
-  for skill in "$REPO"/skills/*/; do
-    [ -d "$skill" ] || continue
-    link "$skill" "$CLAUDE/skills/$(basename "$skill")"
-  done
-fi
-
-echo "==> First-party agents -> $CLAUDE/agents"
-if [ "$ROOT_OK" -eq 1 ] && section_ready "$CLAUDE/agents"; then
-  for agent in "$REPO"/agents/*.md; do
-    [ -f "$agent" ] || continue
-    link "$agent" "$CLAUDE/agents/$(basename "$agent")"
-  done
-fi
-
-# Only this checkout's own config: inherited variables that redirect git to another
-# repository or config file are dropped (GIT_CONFIG redirects `git config` writes).
-repo_git() (
-  unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_CONFIG GIT_INDEX_FILE
-  exec git -C "$REPO" "$@"
-)
-
-hooks_path() {
-  local out rc=0 effective
-  if [ ! -d "$REPO/.git" ]; then info "skipped" "no .git directory (not a plain checkout); core.hooksPath not checked"; return; fi
-  if ! command -v git >/dev/null 2>&1; then problem "error" "core.hooksPath" "git not found on PATH; not checked"; return; fi
-  # Exit 1 means "not set"; anything else is a real failure (e.g. an invalid config file).
-  out="$(repo_git config --local --get core.hooksPath 2>&1)" || rc=$?
-  if [ "$rc" -gt 1 ]; then problem "error" "core.hooksPath" "could not read this repo's git config: $out"; return; fi
-  [ "$rc" -eq 0 ] || out=""
-  if [ "$out" = ".githooks" ]; then info "ok" "core.hooksPath -> .githooks"; return; fi
-  if [ -n "$out" ]; then conflict "core.hooksPath" "already set to '$out', not changed"; return; fi
-  effective="$(repo_git config --get core.hooksPath 2>/dev/null)" || effective=""
-  if [ "$effective" = ".githooks" ]; then info "ok" "core.hooksPath -> .githooks (global or system config)"; return; fi
-  if [ -n "$effective" ]; then
-    conflict "core.hooksPath" "set to '$effective' outside this repo's local config; a local value would override it, so it was not set"
-    return
-  fi
-  if [ "$APPLY" -eq 0 ]; then info "would set" "core.hooksPath -> .githooks (this repo's .git/config)"; return; fi
-  rc=0
-  out="$(repo_git config --local core.hooksPath .githooks 2>&1)" || rc=$?
-  if [ "$rc" -ne 0 ]; then problem "error" "core.hooksPath" "could not set: $out"; return; fi
-  info "set" "core.hooksPath -> .githooks (this repo's .git/config)"
+frontmatter() {
+  local f="$1"; [ -d "$f" ] && f="$f/SKILL.md"
+  awk '{sub(/\r$/, "")} NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1' "$f"
+}
+# links <src> <key> -> space separated names
+links() { frontmatter "$1" | sed -n "s/^[[:space:]]*$2:[[:space:]]*//p" | head -1 | tr -d '"' | tr ',' ' ' | tr -s ' ' | sed 's/^ //;s/ $//'; }
+# Only real items: skills/<name>/SKILL.md and agents/<name>.md. Stray files are ignored.
+all_names() {
+  local f
+  for f in "$REPO"/skills/*/SKILL.md; do [ -e "$f" ] && basename "$(dirname "$f")"; done
+  for f in "$REPO"/agents/*.md; do [ -e "$f" ] || continue; f="$(basename "$f" .md)"; [ "$f" = README ] || echo "$f"; done
+  return 0
+}
+# A skill and an agent must not share a name: src_of could only ever reach the skill.
+check_unique() {
+  local dup; dup="$(all_names | sort | uniq -d)"
+  [ -z "$dup" ] || { echo "error: name used by both a skill and an agent: $dup" >&2; exit 1; }
 }
 
-echo "==> Repo git hooks"
-hooks_path
+# --- status of one item in $CLAUDE -----------------------------------------------
+status_of() { # <name>  -> not-installed | linked | other-link | copy-same | copy-differs
+  local src dst; src="$(src_of "$1")"; dst="$(dst_of "$1" "$src")"
+  if [ -L "$dst" ]; then
+    if [ "$dst" -ef "$src" ]; then echo linked; else echo other-link; fi
+  elif [ -e "$dst" ]; then
+    if diff -rq "$src" "$dst" >/dev/null 2>&1; then echo copy-same; else echo copy-differs; fi
+  else echo not-installed; fi
+}
 
-cat <<EOF
+# --- list ------------------------------------------------------------------------
+list() {
+  printf '%-18s %-6s %-46s %-14s %s\n' NAME TYPE REQUIRES WORKS-WITH STATUS
+  local n s differs=0
+  for n in $(all_names); do
+    s="$(src_of "$n")"
+    printf '%-18s %-6s %-46s %-14s %s\n' "$n" "$(kind_of "$s")" "$(links "$s" requires | tr ' ' ,)" \
+      "$(links "$s" works-with | tr ' ' ,)" "$(status_of "$n")"
+  done
+  cat <<EOF
 
-==> Not done by this script (deliberately)
-
-  third-party    Skills: use the native skills CLI (npx skills ...). Plugins: use
-                 /plugin in Claude Code. Desired state: third-party/manifest.json.
-                 This script never writes ~/.agents/.skill-lock.json.
-  settings.json  Never written. Compare by hand: diff config/settings.json "$CLAUDE/settings.json"
-  conflicts      Never resolved automatically. Inspect with: python3 tools/manage.py status
-
+target: $CLAUDE
+status: not-installed | linked (ok) | other-link (points elsewhere) |
+        copy-same (real copy, identical) | copy-differs (real copy, outdated or edited)
 EOF
+}
 
-if [ "$PROBLEMS" -gt 0 ]; then
-  echo "$PROBLEMS problem(s) reported; nothing was replaced."
-  exit 1
-fi
-echo "Done."
+# --- install ---------------------------------------------------------------------
+PLAN=""   # lines "name|why", dependencies resolved depth-first, each name once
+SEEN=" "
+collect() { # <name> <why>
+  case "$SEEN" in *" $1 "*) return;; esac   # marks before recursing, so cycles end
+  local src; src="$(src_of "$1")" || { echo "unknown item: $1 ($2)" >&2; exit 1; }
+  SEEN="$SEEN$1 "
+  PLAN="$PLAN$1|$2"$'\n'
+  local r; for r in $(links "$src" requires); do collect "$r" "required by $1"; done
+}
+
+install() {
+  local n why line src dst st conflicts="" count=0
+  for n in "$@"; do collect "$n" "you asked"; done
+
+  echo "plan (target: $CLAUDE)"
+  while IFS='|' read -r n why; do
+    [ -n "$n" ] || continue
+    src="$(src_of "$n")"; dst="$(dst_of "$n" "$src")"; st="$(status_of "$n")"
+    printf '  %-18s %-6s %-22s %s\n' "$n" "$(kind_of "$src")" "$why" "$st"
+    case "$st" in
+      not-installed|linked) ;;
+      *) conflicts="$conflicts$n|$src|$dst|$st"$'\n';;
+    esac
+  done <<< "$PLAN"
+
+  if [ -n "$conflicts" ]; then
+    echo; echo "STOP: something already exists at the destination. Nothing was linked." >&2
+    while IFS='|' read -r n src dst st; do
+      [ -n "$n" ] || continue
+      echo "  $n [$st] $dst" >&2
+      case "$st" in
+        copy-differs) echo "    see the difference:  diff -r \"$src\" \"$dst\"" >&2;;
+      esac
+      echo "    to replace it, move or delete it yourself, then run again." >&2
+    done <<< "$conflicts"
+    exit 1
+  fi
+
+  while IFS='|' read -r n why; do
+    [ -n "$n" ] || continue
+    src="$(src_of "$n")"; dst="$(dst_of "$n" "$src")"
+    [ "$(status_of "$n")" = linked ] && continue
+    mkdir -p "$(dirname "$dst")"
+    ln -s "$src" "$dst"; count=$((count + 1))
+  done <<< "$PLAN"
+  echo; echo "linked $count new item(s)."
+
+  # Related items that were not part of the install.
+  while IFS='|' read -r n why; do
+    [ -n "$n" ] || continue
+    local w; for w in $(links "$(src_of "$n")" works-with); do
+      case "$SEEN" in *" $w "*) continue;; esac
+      if src_of "$w" >/dev/null; then echo "  note: $n works with $w (not installed: ./install.sh $w)"
+      else echo "  note: $n works with $w (upstream skill, not in this repo: see upstream.md)"; fi
+    done
+  done <<< "$PLAN"
+}
+
+# --- remove ----------------------------------------------------------------------
+remove() {
+  local n src dst
+  for n in "$@"; do src_of "$n" >/dev/null || { echo "unknown item: $n. Nothing removed." >&2; exit 1; }; done
+  for n in "$@"; do
+    src="$(src_of "$n")"
+    dst="$(dst_of "$n" "$src")"
+    if [ -L "$dst" ] && [[ "$(readlink "$dst")" == "$REPO"/* ]]; then
+      rm "$dst"; echo "removed $dst"
+    elif [ -e "$dst" ] || [ -L "$dst" ]; then
+      echo "skipped $n: $dst is not a link into this repo; remove it yourself." >&2
+    else
+      echo "skipped $n: not installed."
+    fi
+  done
+  # Warn about installed items that still need what was removed.
+  local m r
+  for m in $(all_names); do
+    [ "$(status_of "$m")" = linked ] || continue
+    for r in $(links "$(src_of "$m")" requires); do
+      for n in "$@"; do [ "$r" = "$n" ] && echo "warning: $m is still installed and requires $n"; done
+    done
+  done
+  return 0
+}
+
+check_unique
+case "${1:-}" in
+  "")        list;;
+  -h|--help) sed -n '2,/^# Existing files/p' "$0" | sed 's/^# \{0,1\}//';;
+  --remove)  shift; [ $# -gt 0 ] || { echo "usage: ./install.sh --remove NAME..." >&2; exit 2; }; remove "$@";;
+  -*)        echo "unknown option: $1 (try --help)" >&2; exit 2;;
+  *)         install "$@";;
+esac

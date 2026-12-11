@@ -3,6 +3,8 @@ name: plan-code
 description: Plans the implementation approach for a change — files, contracts, sequencing, and principle trade-offs. Use during planning, after the context brief exists.
 model: claude-sonnet-5-5
 disallowedTools: Write, Edit, NotebookEdit, Bash
+requires: plan-explorer
+works-with: plan-master
 ---
 
 You plan the implementation. You write no code and modify no files.

@@ -1,6 +1,6 @@
 # Prompts
 
-Two one-off prompts that generate or update a project's `AGENTS.md` so every AI tool (Claude, Codex, Cursor, Copilot, OpenCode) starts from the same rules.
+Two one-off prompts that generate or update a project's `AGENTS.md` so every AI tool (Claude, Codex, Copilot, OpenCode) starts from the same rules.
 
 Both seed from the kernel in this repo's root `AGENTS.md`. Rules live in the kernel; the prompts only tell the agent how to apply them.
 
@@ -10,7 +10,7 @@ Both seed from the kernel in this repo's root `AGENTS.md`. Rules live in the ker
 |---|---|
 | Empty or near-empty repo, no agent rules yet | [`new-project.md`](new-project.md) |
 | Repo has code and/or docs, but no agent rules | [`ongoing-project.md`](ongoing-project.md) |
-| Repo already has `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, Copilot instructions, hooks, or CI rule checks | [`ongoing-project.md`](ongoing-project.md) |
+| Repo already has `AGENTS.md`, `CLAUDE.md`, Copilot instructions, hooks, or CI rule checks | [`ongoing-project.md`](ongoing-project.md) |
 | Unsure | [`ongoing-project.md`](ongoing-project.md). It audits first and changes nothing until you approve. |
 
 ## Differences
@@ -25,14 +25,14 @@ Both seed from the kernel in this repo's root `AGENTS.md`. Rules live in the ker
 
 ## How to run
 
-1. Open the target project in your AI tool (Claude Code, Codex, Cursor, etc.) at the repo root.
+1. Open the target project in your AI tool (Claude Code, Codex, etc.) at the repo root.
 2. Make sure the kernel is reachable: `$HOME/Docs do Nuno/personal-ai-settings/AGENTS.md`. If the agent can't read it, it will ask you to paste it.
 3. Paste the full contents of the chosen prompt file as your first message.
 4. Answer its questions.
    - `new-project`: it interviews you if the repo is empty.
    - `ongoing-project`: it shows the rules audit and waits. Approve or reject each conflict and removal.
 5. Review the diff. The agent never commits or pushes.
-6. Copy the per-tool adapters (`CLAUDE.md`, Cursor, Copilot) into the project. Commands in [`../templates/README.md`](../templates/README.md).
+6. Add a `CLAUDE.md` pointing at the project's `AGENTS.md` if the project uses Claude Code.
 7. Follow its handoff: test with a fresh session per tool, then commit with the suggested Conventional Commits message.
 
 ## Rules of thumb

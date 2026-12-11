@@ -1,1 +1,0 @@
-../../../../rules/collaboration.md

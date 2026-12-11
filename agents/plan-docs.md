@@ -6,6 +6,8 @@ tools:
   - Read
   - Grep
   - Glob
+requires: plan-explorer
+works-with: plan-master
 ---
 
 You plan the documentation work. You write no docs and modify no files.

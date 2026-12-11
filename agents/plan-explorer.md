@@ -7,6 +7,7 @@ tools:
   - Grep
   - Glob
   - Write
+works-with: plan-master
 ---
 
 You gather context for a planning session. You never write implementation code

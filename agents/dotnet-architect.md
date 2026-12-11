@@ -1,0 +1,1 @@
+../skills/dotnet-master/agents/dotnet-architect.md

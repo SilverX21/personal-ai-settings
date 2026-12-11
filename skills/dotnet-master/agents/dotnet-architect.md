@@ -11,7 +11,9 @@ tools: Read, Write, Glob, Grep
 model: claude-sonnet-5-5
 color: blue
 skills:
-  - dotnet-master:dotnet-master
+  - dotnet-master
+requires: dotnet-master
+works-with: dotnet-implementer
 ---
 
 # .NET Architect Agent

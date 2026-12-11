@@ -3,6 +3,9 @@ name: plan-master
 description: Plan an implementation across code, tests and docs using scoped subagents. Use when asked to plan or design a change before implementing it.
 argument-hint: [what you want to build or change]
 disable-model-invocation: true
+metadata:
+  requires: plan-explorer, plan-code, plan-tests, plan-docs
+  works-with: grilling
 ---
 
 Plan the following work. Do not implement anything.

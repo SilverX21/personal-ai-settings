@@ -12,7 +12,9 @@ tools: Read, Glob, Grep
 model: claude-sonnet-5-5
 color: red
 skills:
-  - dotnet-master:dotnet-master
+  - dotnet-master
+requires: dotnet-master
+works-with: dotnet-reviewer
 ---
 
 # .NET Security Agent

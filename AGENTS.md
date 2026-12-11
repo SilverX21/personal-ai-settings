@@ -1,11 +1,7 @@
 # AGENTS.md
 
-Kernel rules — true for every tool. Cursor, Codex, Copilot, Amp, Zed and others
-read this file. Tool extras live in native adapters, not here: Cursor
-`.cursor/rules/*.mdc`, Copilot `.github/copilot-instructions.md`, Codex this
-file only. Claude Code also reads the richer originals in `rules/`.
-
-Portable condensation, kept in sync by hand.
+Kernel rules — true for every tool. Short version of `best-practices/`, kept in
+sync by hand.
 
 ---
 
@@ -77,8 +73,8 @@ Full versions live in this repo — copy the relevant one into the project:
 | Area | File |
 |---|---|
 | .NET / C# | `skills/dotnet-master/SKILL.md` |
-| Communication | `rules/communication-style.md` |
-| Engineering principles | `rules/engineering-principles.md` |
-| Workflow | `rules/workflow.md` |
-| Code review | `rules/code-review.md` |
-| Handoff & scope | `rules/collaboration.md` |
+| Communication | `best-practices/communication-style.md` |
+| Engineering principles | `best-practices/engineering-principles.md` |
+| Workflow | `best-practices/workflow.md` |
+| Code review | `best-practices/code-review.md` |
+| Handoff & scope | `best-practices/collaboration.md` |

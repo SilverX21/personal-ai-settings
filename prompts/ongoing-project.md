@@ -37,7 +37,6 @@ Search the repository root and relevant subdirectories for, at minimum:
 
 - `AGENTS.md` (root and nested).
 - `CLAUDE.md`, `.claude/` (settings, agents, skills, commands, hooks).
-- `.cursor/rules/`, `.cursorrules`.
 - `.github/copilot-instructions.md`, `.github/instructions/`, `.github/agents/`.
 - `.codex/`, `.opencode/`, `opencode.json`.
 - `CONTRIBUTING.md`, `CODEOWNERS`, PR and issue templates.
@@ -70,7 +69,7 @@ Rules for the rest of this task:
 1. Existing rules win by default. Do not remove, weaken, or reword the meaning of a rule without explicit user approval.
 2. Never overwrite an existing `AGENTS.md` or other instruction file wholesale. Merge into it and show a diff.
 3. Never alter hooks, CI, settings, or tool configs as part of this task.
-4. Keep tool-specific files (`CLAUDE.md`, `.cursor/rules`, Copilot instructions) working. Do not break their references to each other.
+4. Keep tool-specific files (`CLAUDE.md`, Copilot instructions) working. Do not break their references to each other.
 5. Preserve user-authored content and ordering where possible so diffs stay reviewable.
 6. If a rule is enforced by a hook or CI, treat it as a hard constraint and mention it in the file.
 
@@ -96,7 +95,7 @@ Use the personal kernel as the base for shared sections instead of regenerating 
 3. Add missing kernel rules. Never replace an existing project rule with a kernel rule silently. Report conflicts and ask.
 4. Use the kernel as the base for the shared sections: Communication, Engineering principles (Phase 3 sections 5, 6, 11, 12), Workflow, Handoff, Code review, and the testing/documentation expectations (Phase 3 sections 9, 10).
 5. Add only project-specific content on top: overview, repository structure, documentation index, verified stack, security specifics, and project constraints.
-6. Link to kernel files (e.g. `rules/*.md`) instead of copying them when they are available to the project.
+6. Link to kernel files (e.g. `best-practices/*.md`) instead of copying them when they are available to the project.
 
 ---
 
@@ -580,7 +579,7 @@ After writing the file:
 8. Check that the document is concise and does not duplicate existing specialized guidance.
 9. Ensure no unrelated project files were changed (review the full diff).
 10. Re-run the Phase 0 inventory against the result: every **Keep** rule is still present, and no rule was dropped or weakened without approval.
-11. Confirm existing tool-specific files (`CLAUDE.md`, `.cursor/rules`, Copilot instructions) still resolve and agree with `AGENTS.md`.
+11. Confirm existing tool-specific files (`CLAUDE.md`, Copilot instructions) still resolve and agree with `AGENTS.md`.
 
 **Never commit or push.** Stop after validation and hand off with the report below.
 

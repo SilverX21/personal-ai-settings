@@ -48,7 +48,7 @@ frontmatter and adds only its own role-specific workflow:
 
 ```yaml
 skills:
-  - dotnet-master:dotnet-master
+  - dotnet-master
 ```
 
 > **Why:** standards used to be copy-pasted across six files and had already drifted
@@ -169,7 +169,7 @@ Code) to pick them up. Edits to `SKILL.md` take effect immediately.
 - **Change a standard?** Edit `SKILL.md` only.
 - **Change a workflow?** Edit the relevant `agents/*.md` file, then `/reload-plugins`.
 - **Change enforcement?** Edit `scripts/*.sh` or `hooks/hooks.json`, then `/reload-plugins`.
-- **Adding an agent?** Drop it in `agents/`, give it `skills: - dotnet-master:dotnet-master`,
+- **Adding an agent?** Drop it in `agents/`, give it `skills: - dotnet-master` and `requires: dotnet-master`,
   keep it role-specific only.
 - **Validate after changes:** `claude plugin validate ~/.claude/skills/dotnet-master`.
 
@@ -178,7 +178,7 @@ Code) to pick them up. Edits to `SKILL.md` take effect immediately.
 Subagents don't inherit skills automatically — they preload them from the `skills:` frontmatter.
 Verify the wiring in two steps.
 
-**1. Config check.** Run `/agents` and confirm each agent lists `dotnet-master:dotnet-master`
+**1. Config check.** Run `/agents` and confirm each agent lists `dotnet-master`
 under its skills. Confirm `/plugin` shows `dotnet-master` enabled with its skill, agents, hooks,
 and command.
 
