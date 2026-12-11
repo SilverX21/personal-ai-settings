@@ -83,11 +83,17 @@ Projects then reference without a version: `<PackageReference Include="ErrorOr" 
 ### Pin the SDK
 
 ```json
-// global.json
-{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }
+// global.json — <latest-stable-sdk> is a placeholder, see below
+{ "sdk": { "version": "<latest-stable-sdk>", "rollForward": "latestFeature", "allowPrerelease": false } }
 ```
 
-Without it, CI and each developer machine can silently build on different SDKs.
+`version` is a **floor, not a target**. Never copy a version from an example or from
+memory: look up the latest stable SDK of the target major (`dotnet --list-sdks`,
+`dotnet --version`, or the official .NET releases index) and use that. `latestFeature`
+then picks the newest installed feature band and patch. Do not roll to the next major
+(`latestMajor`) — the major follows the project's `TargetFramework`.
+
+Without `global.json`, CI and each developer machine can silently build on different SDKs.
 
 ### NuGet policy
 
