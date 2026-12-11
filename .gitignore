@@ -5,3 +5,4 @@
 graphify-out/*
 # Python bytecode from tools/ and tests/
 __pycache__/
+.build/

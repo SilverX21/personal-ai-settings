@@ -9,6 +9,9 @@
 #   requires:   installed together with it (resolved recursively)
 #   works-with: related, shown but not installed
 # Installing = a symlink into this repo, so editing here changes the live setup.
+# Agents in Copilot format (model: [list], tools: [vscode, ...]) are converted to Claude
+# Code format by tools/claude-agent.py into .build/agents/; the link points there.
+# Re-run ./install.sh after editing such an agent to refresh the converted copy.
 # Existing files are never overwritten: any conflict stops everything, nothing is linked.
 set -euo pipefail
 
@@ -22,6 +25,12 @@ src_of() {
   if [ -d "$REPO/skills/$1" ]; then echo "$REPO/skills/$1"
   elif [ -f "$REPO/agents/$1.md" ]; then echo "$REPO/agents/$1.md"
   else return 1; fi
+}
+# Agents that need conversion get a generated copy in .build/agents; the others link to the source.
+build_agents() { python3 -I "$REPO/tools/claude-agent.py" "$REPO/agents" "$REPO/.build/agents"; }
+target_of() { # <name> <src>: what the installed link should point to
+  if [ "$(kind_of "$2")" = agent ] && [ -f "$REPO/.build/agents/$1.md" ]; then echo "$REPO/.build/agents/$1.md"
+  else echo "$2"; fi
 }
 kind_of() { case "$1" in "$REPO"/skills/*) echo skill;; *) echo agent;; esac; }
 dst_of() {
@@ -50,10 +59,12 @@ check_unique() {
 }
 
 # --- status of one item in $CLAUDE -----------------------------------------------
-status_of() { # <name>  -> not-installed | linked | other-link | copy-same | copy-differs
-  local src dst; src="$(src_of "$1")"; dst="$(dst_of "$1" "$src")"
+status_of() { # <name>  -> not-installed | linked | old-link | other-link | copy-same | copy-differs
+  local src dst tgt; src="$(src_of "$1")"; dst="$(dst_of "$1" "$src")"; tgt="$(target_of "$1" "$src")"
   if [ -L "$dst" ]; then
-    if [ "$dst" -ef "$src" ]; then echo linked; else echo other-link; fi
+    if [ "$dst" -ef "$tgt" ]; then echo linked
+    elif [ "$dst" -ef "$src" ]; then echo old-link   # our own link, now needs the converted copy
+    else echo other-link; fi
   elif [ -e "$dst" ]; then
     if diff -rq "$src" "$dst" >/dev/null 2>&1; then echo copy-same; else echo copy-differs; fi
   else echo not-installed; fi
@@ -85,8 +96,8 @@ list() {
   cat <<EOF
 
 target: $CLAUDE
-status: not-installed | linked (ok) | other-link (points elsewhere) |
-        copy-same (real copy, identical) | copy-differs (real copy, outdated or edited)
+status: not-installed | linked (ok) | old-link (ours, re-run install to point at the converted copy) |
+        other-link (points elsewhere) | copy-same (real copy, identical) | copy-differs (real copy, outdated or edited)
 EOF
 }
 
@@ -111,7 +122,7 @@ install() {
     src="$(src_of "$n")"; dst="$(dst_of "$n" "$src")"; st="$(status_of "$n")"
     printf '  %-18s %-6s %-22s %s\n' "$n" "$(kind_of "$src")" "$why" "$st"
     case "$st" in
-      not-installed|linked) ;;
+      not-installed|linked|old-link) ;;
       *) conflicts="$conflicts$n|$src|$dst|$st"$'\n';;
     esac
   done <<< "$PLAN"
@@ -135,9 +146,11 @@ install() {
   while IFS='|' read -r n why; do
     [ -n "$n" ] || continue
     src="$(src_of "$n")"; dst="$(dst_of "$n" "$src")"
-    [ "$(status_of "$n")" = linked ] && continue
+    st="$(status_of "$n")"
+    [ "$st" = linked ] && continue
+    [ "$st" = old-link ] && rm "$dst"
     mkdir -p "$(dirname "$dst")"
-    ln -s "$src" "$dst"; count=$((count + 1))
+    ln -s "$(target_of "$n" "$src")" "$dst"; count=$((count + 1))
   done <<< "$PLAN"
   echo; echo "linked $count new item(s)."
 
@@ -179,6 +192,7 @@ remove() {
 }
 
 check_unique
+build_agents
 case "${1:-}" in
   "")        list;;
   -h|--help) sed -n '2,/^# Existing files/p' "$0" | sed 's/^# \{0,1\}//';;

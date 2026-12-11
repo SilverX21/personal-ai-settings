@@ -56,6 +56,15 @@ catalog: it prints both columns. Current links:
 2. If it needs other items, add `requires:` / `works-with:` (see above).
 3. `./install.sh <name>`.
 
+**Agent front matter.** `agents/*.md` can keep Copilot-style `model: [fallback list]` and
+`tools: [vscode, execute, ...]`. Claude Code needs one model string and Claude tool names, so
+`install.sh` runs `tools/claude-agent.py`: it writes converted copies to `.build/agents/`
+(git-ignored) and the link in `~/.claude/agents` points there. Model: first `Claude ...`
+entry becomes `claude-<family>-<version>`. Tools: `execute`->Bash, `read`->Read,
+`edit`->Edit+Write, `search`->Grep+Glob, `web`->WebFetch+WebSearch, `agent`->Agent,
+`todo`->TodoWrite; VS Code/extension tools are dropped. Agents already in Claude format are
+linked directly. After editing an agent, run `./install.sh` to refresh its converted copy.
+
 The `dotnet-*` agents live in `skills/dotnet-master/agents/` (it is also a plugin); `agents/dotnet-*.md` are symlinks to them so `install.sh` sees them.
 
 Skills `aws-master` and `azure-master` keep their own `agents/`, `hooks/` and `scripts/`
