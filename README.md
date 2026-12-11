@@ -28,7 +28,8 @@ exists (e.g. an older copy in `~/.claude`), it stops, links nothing, and prints 
 `diff` command so you can decide.
 
 Status column: `linked` ok · `not-installed` · `other-link` points elsewhere ·
-`copy-same` / `copy-differs` a real copy already there (`copy-differs` = outdated or edited).
+`copy-same` / `copy-differs` a real copy already there. For `copy-differs`, the list and the
+conflict message say which side is newer by file mtime (local only, a hint: a fresh clone resets mtimes).
 
 ## Links between skills and agents
 

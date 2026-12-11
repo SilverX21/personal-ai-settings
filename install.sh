@@ -59,15 +59,29 @@ status_of() { # <name>  -> not-installed | linked | other-link | copy-same | cop
   else echo not-installed; fi
 }
 
+# Which side of a differing copy was touched last? Local mtimes only, no network.
+# A hint, not proof: a fresh clone or copy resets mtimes.
+newest() { find "$1" -type f -exec stat -f %m {} + 2>/dev/null | sort -n | tail -1; }
+newer_side() { # <src> <dst> -> "repo is newer" | "installed copy is newer" | "same age"
+  local a b; a="$(newest "$1")"; b="$(newest "$2")"; a="${a:-0}"; b="${b:-0}"
+  if [ "$a" -gt "$b" ]; then echo "repo is newer"
+  elif [ "$b" -gt "$a" ]; then echo "installed copy is newer"
+  else echo "same age"; fi
+}
+
 # --- list ------------------------------------------------------------------------
 list() {
   printf '%-18s %-6s %-46s %-14s %s\n' NAME TYPE REQUIRES WORKS-WITH STATUS
-  local n s differs=0
+  local n s st updates=""
   for n in $(all_names); do
-    s="$(src_of "$n")"
+    s="$(src_of "$n")"; st="$(status_of "$n")"
     printf '%-18s %-6s %-46s %-14s %s\n' "$n" "$(kind_of "$s")" "$(links "$s" requires | tr ' ' ,)" \
-      "$(links "$s" works-with | tr ' ' ,)" "$(status_of "$n")"
+      "$(links "$s" works-with | tr ' ' ,)" "$st"
+    [ "$st" = copy-differs ] && updates="$updates  $n: $(newer_side "$s" "$(dst_of "$n" "$s")")"$'\n'
   done
+  if [ -n "$updates" ]; then
+    printf '\ncopies that differ from the repo (by file mtime):\n%s' "$updates"
+  fi
   cat <<EOF
 
 target: $CLAUDE
@@ -108,7 +122,10 @@ install() {
       [ -n "$n" ] || continue
       echo "  $n [$st] $dst" >&2
       case "$st" in
-        copy-differs) echo "    see the difference:  diff -r \"$src\" \"$dst\"" >&2;;
+        copy-differs) echo "    $(newer_side "$src" "$dst") (by file mtime)" >&2
+                      echo "    see the difference:  diff -r \"$src\" \"$dst\"" >&2;;
+        other-link)   echo "    it is a link to:     $(readlink "$dst")$([ -e "$dst" ] || echo " (missing target)")" >&2
+                      echo "    remove the link:     rm \"$dst\"" >&2;;
       esac
       echo "    to replace it, move or delete it yourself, then run again." >&2
     done <<< "$conflicts"
