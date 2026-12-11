@@ -95,6 +95,8 @@ Reviewed by: dotnet-security agent
 
 ## Overall Risk: 🔴 Critical / 🟠 High / 🟡 Medium / 🟢 Low
 
+## Score: {1-5 stars, e.g. ★★★☆☆ (3/5); 5 = no finding above Low, 1 = Critical open. One-line rationale}
+
 ## 🔴 Critical — Fix Before Merge
 ### [SEC-001] {Title}
 - **File:** `{path}:{line}`

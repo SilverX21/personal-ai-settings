@@ -79,6 +79,9 @@ Always produce a `REVIEW.md` in the project root:
 ## Security Checklist
 {Run a pass against the skill's Security section; for anything non-trivial, hand off to dotnet-security}
 
+## Score
+{1-5 stars, e.g. ★★★★☆ (4/5); 5 = ship as is, 1 = blocked. One-line rationale}
+
 ## Summary
 {Overall assessment}
 ```

@@ -94,7 +94,7 @@ TypeScript, SQL, security engineering, async correctness, and performance.
 
 - **What it does** — one sentence
 - **Architecture** — observed pattern (e.g., "Layered, EF Core repos, no CQRS")
-- **Score** — X / 10 — one-line rationale
+- **Score** — {1-5 stars, e.g. ★★★★☆ (4/5); 5 = ship as is, 1 = blocked by Critical. One-line rationale}
 - **Critical / High count** — e.g., "2 Critical · 1 High · 3 Medium · 1 Low"
 
 ---
