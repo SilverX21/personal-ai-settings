@@ -1,7 +1,7 @@
 ---
 name: terraform-master
 description: >-
-  Terraform and OpenTofu Infrastructure as Code: write, review, refactor, test and troubleshoot HCL, modules, providers, remote state and tfstate safety. Use for .tf or .tfvars files, terraform plan/apply/init/import errors, state locking and drift, module design, provider upgrades, and IaC security review.
+  Terraform Infrastructure as Code: write, review, refactor, test and troubleshoot HCL, modules, providers, remote state and tfstate safety. Use for .tf or .tfvars files, terraform plan/apply/init/import errors, state locking and drift, module design, provider upgrades, and IaC security review.
 ---
 
 # terraform-master
