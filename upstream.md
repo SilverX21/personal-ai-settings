@@ -74,3 +74,12 @@ My lock file has 38 of the 40: missing `perfect-docs` and `software-factory` (bo
 | vercel-labs/skills | find-skills |
 
 Not in the lock file: `graphify` (own install), `caveman` (plugin marketplace), `web-design-guidelines` (installed outside `npx skills`; Vercel-authored, source repo unconfirmed).
+
+## Agents
+
+Third-party agents kept in `agents/`. Source repos not confirmed; "likely" is a guess from the file's wording.
+
+| Agent | Likely source |
+| --- | --- |
+| ci-monitor-subagent | Nx (helper for its `/monitor-ci` command) |
+| principal-software-engineer | GitHub awesome-copilot |
