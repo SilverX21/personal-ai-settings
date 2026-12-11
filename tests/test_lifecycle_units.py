@@ -385,8 +385,8 @@ class CoordinationTest(LifecycleCase):
         paths = resolve_paths(str(self.repo), environ={"HOME": "/elsewhere"}, platform="linux",
                               home=Path("/elsewhere"), account_home_dir=Path("/account"))
         self.assertEqual(paths.coordination,
-                         Path("/account") / ".local" / "state" / "personal-ai-settings" / "coordination")
-        self.assertEqual(paths.state, Path("/elsewhere") / ".local" / "state" / "personal-ai-settings")
+                         Path("/account").resolve() / ".local" / "state" / "personal-ai-settings" / "coordination")
+        self.assertEqual(paths.state, Path("/elsewhere").resolve() / ".local" / "state" / "personal-ai-settings")
 
     @unittest.skipUnless(os.name == "posix", "the password database is POSIX-only")
     def test_a_different_home_variable_resolves_the_same_coordination_directory(self) -> None:
