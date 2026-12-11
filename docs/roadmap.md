@@ -12,7 +12,7 @@ architecture.
 | 0 | Architecture governance (ADRs, this roadmap) | Implemented, pending owner review | — |
 | 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 46169772523, 2026-11-28). `install.sh` is POSIX-only and skipped on Windows. Phase 1.1 hardening (link race, parent trust, git scope, diagnostic accuracy) passes CI on all 6 jobs (run 46176609042, 2026-11-28); review fixes pass CI on all 6 jobs (run 48271874705, 2026-12-09) | 0 |
 | 2 | Validation orchestration and the freshness contract | Done; closed by the owner 2026-12-09. CI passes on Linux and Windows × Python 3.11/3.15 at `024a60d` (run 48375405797, 2026-12-09); macOS is tested locally ([ADR 0012](adr/0012-platform-support-without-hosted-macos-ci.md)). The last 6-job run with macOS passed at `6688e72` (run 48299801289) | 1 |
-| 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | 3A committed (`969467a`, 2026-12-11). Writes validated on macOS (local) and Linux (CI run 48763656176, Python 3.11/3.15); the Windows CI jobs of that run fail on test-side issues, still open ([ADR 0013](adr/0013-ownership-receipts-and-recoverable-install.md)). 3B and 3C proposed | 1 |
+| 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | 3A committed (`969467a`, 2026-12-11). Writes validated on macOS (local) and Linux (CI run 48763656176, Python 3.11/3.15). CI passes on Linux and Windows × Python 3.11/3.15 at `d439270` (run 48765795292, 2026-12-11); Windows runs the read-only and guard tests, and its write path is not implemented ([ADR 0013](adr/0013-ownership-receipts-and-recoverable-install.md)). 3B and 3C proposed | 1 |
 | 4 | Live reconciliation, one component at a time | Proposed | 3 |
 | 5 | Universal safety component (hook language decided first) | Proposed | Hook-language decision |
 | 6 | dotnet-master v1/v2 reconciliation and progressive disclosure | Proposed | Owner review of v1-only content |
@@ -57,8 +57,6 @@ command, explicit apply, and no automatic mode conversion.
   Writes are enabled on macOS and Linux, each validated by the acceptance suite (Linux in
   CI run 48763656176). The Windows write path is not implemented, and Windows apply refuses. Its guard, lock and reparse rejection exist and are tested.
   Still owed:
-  - Green Windows CI. In run 48763656176, 7 lifecycle tests fail on Windows: tests that
-    need POSIX writes are not all skipped there, and one asserts a POSIX path.
   - The Windows write path itself, with a real Windows copy and symlink success on a
     capable host.
 - **3B, update, uninstall and restore: proposal.** Reuse the journal. Keep a verified backup
