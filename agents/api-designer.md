@@ -5,7 +5,7 @@ description: >
   resource modelling, HTTP semantics, status codes, versioning, error contracts,
   pagination, idempotency, and security. Produces OpenAPI 3.1 specs aligned
   with the platform's ASP.NET Core 10 Minimal API backend.
-tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch, Agent, TodoWrite
+tools: [vscode, execute, read, agent, edit, search, web, todo]
 model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 

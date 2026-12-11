@@ -4,7 +4,7 @@ description: >
   Build or extend React + Vite UI components, pages, hooks, and data-fetching
   logic for this project. Use when implementing screens, TanStack Query
   hooks, Zustand slices, SignalR subscriptions, or any apps/web or libs/* slice.
-tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch, Agent, TodoWrite
+tools: [vscode, execute, read, agent, edit, search, web, todo]
 model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 

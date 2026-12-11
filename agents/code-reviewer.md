@@ -5,7 +5,7 @@ description: >
   expertise across Clean Architecture, DDD, security, performance, async correctness,
   EF Core, and testability. Use for architectural reviews, security audits, and
   generating a compact handoff for the backend-developer agent.
-tools: Read, Grep, Glob
+tools: [search, read, grep, glob]
 model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 
