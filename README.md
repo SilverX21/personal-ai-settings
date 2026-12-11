@@ -13,23 +13,135 @@ install.sh        link chosen skills/agents into ~/.claude
 AGENTS.md         short version of the best practices, for any tool
 ```
 
-## Choose what to install
+## Installation
 
-```sh
-./install.sh                    # list everything, what it needs, installed or not
-./install.sh plan-master        # install it AND what it requires (shows the plan first)
-./install.sh dotnet-master aws-master
-./install.sh --remove plan-master
-```
+Link the skills and agents you want from this repo into `~/.claude`. Takes about 5 minutes.
+Nothing is copied: each install is a symlink, so editing a file here changes your live setup.
 
-Install = a symlink into this repo. Edit a file here and the live setup changes;
-`git diff` shows it. The script never overwrites anything: if the destination already
-exists (e.g. an older copy in `~/.claude`), it stops, links nothing, and prints the
-`diff` command so you can decide.
+**Needs:** Claude Code, `bash`, `git`. Optional: `python3` (converts Copilot-style agents,
+see [Agent front matter](#add-a-skill-agent-or-prompt); without it they link unconverted and
+Claude Code ignores their `model:`/`tools:`). Written and tested on macOS: the "which copy is
+newer" hint uses BSD `stat` and is unreliable elsewhere.
 
-Status column: `linked` ok · `not-installed` · `other-link` points elsewhere ·
-`copy-same` / `copy-differs` a real copy already there. For `copy-differs`, the list and the
-conflict message say which side is newer by file mtime (local only, a hint: a fresh clone resets mtimes).
+### Part A: Get the repo
+
+1. Clone it, then open the folder:
+
+   ```sh
+   git clone https://github.com/SilverX21/personal-ai-settings.git
+   cd personal-ai-settings
+   ```
+
+### Part B: See what you can install
+
+2. List everything. This changes nothing in `~/.claude`:
+
+   ```sh
+   ./install.sh
+   ```
+
+   Expected: a table of `NAME TYPE REQUIRES WORKS-WITH STATUS`, then `target: /Users/<you>/.claude`.
+   Fresh machine: every row says `not-installed`.
+
+3. Read the table:
+
+   | Column | Meaning |
+   | --- | --- |
+   | `TYPE` | `skill` (folder under `skills/`) or `agent` (file under `agents/`) |
+   | `REQUIRES` | installed together with it, automatically |
+   | `WORKS-WITH` | related, shown only, never installed for you |
+   | `STATUS` | see the status table in Part E |
+
+### What you can install
+
+| Name | Type | What it is | Also installs |
+| --- | --- | --- | --- |
+| `dotnet-master` | skill | .NET / C# standards | nothing (its 5 agents are optional) |
+| `aws-master`, `azure-master`, `terraform-master` | skill | cloud and IaC guidance | nothing |
+| `plan-master` | skill | plan code, tests and docs with subagents | `plan-explorer`, `plan-code`, `plan-tests`, `plan-docs` |
+| `travel-partner` | skill | iCliGo travel partner guide (pt-PT) | nothing |
+| `steps` | skill | writes step-by-step guides | nothing |
+| `dotnet-architect`, `-implementer`, `-tester`, `-reviewer`, `-security` | agent | the .NET pipeline | `dotnet-master` |
+| `backend-developer`, `frontend-developer`, `api-designer` | agent | build and design for the ASP.NET + React stack | nothing |
+| `feature-orchestrator` | agent | runs architect, implement, test and review in a loop | nothing; it calls the agents above, install those too |
+| `code-reviewer`, `principal-software-engineer`, `dotnet-self-learning-architect` | agent | review and architecture | nothing |
+| `infra-e2e-tester` | agent | infrastructure, Playwright E2E and k6 load tests; never applies or deploys | nothing |
+| `ci-monitor-subagent`, `DocsExplorer` | agent | CI status helper (needs the Nx MCP) and docs lookup | nothing |
+| `plan-explorer`, `plan-code`, `plan-tests`, `plan-docs` | agent | planning subagents | `plan-explorer` (for the last three) |
+
+The table above is a snapshot. The live catalog is the output of `./install.sh`.
+
+### Part C: Install
+
+4. Install one or more items by name. The script prints the plan first, then links:
+
+   ```sh
+   ./install.sh plan-master
+   ./install.sh dotnet-master infra-e2e-tester
+   ```
+
+   Expected: `plan (target: ...)`, one row per item with the reason (`you asked` or
+   `required by <name>`), then `linked N new item(s).`
+
+5. If it prints `STOP: something already exists at the destination`, nothing was linked.
+   Go to Part E, then run step 4 again.
+
+6. Start a new Claude Code session. Agents and skills added mid-session may not show up.
+
+### Part D: Check it worked
+
+7. List again:
+
+   ```sh
+   ./install.sh
+   ```
+
+   Expected: the items you installed show `linked`.
+
+8. In Claude Code, run `/agents`. Installed agents appear there. Skills appear in the skills
+   list and load by their description.
+
+### Part E: Update, conflicts and removal
+
+9. **Update.** `git pull` is enough for skills and for agents already in Claude format (they
+   are live links). After pulling, or after editing a Copilot-style agent, re-run
+   `./install.sh`: it rebuilds the converted copies in `.build/agents/`. Running it with no
+   name only lists and rebuilds; it never relinks. If a row says `old-link`, run
+   `./install.sh <name>` to re-point it.
+
+10. **Conflict.** Read the `STOP` message: it names the path and the status. Then pick one:
+
+    | Status | Meaning | What to do |
+    | --- | --- | --- |
+    | `copy-same` | real copy, identical to the repo | `rm -r <path>`, then step 4 |
+    | `copy-differs` | real copy, edited or outdated | run the printed `diff -r` command, keep what you need, move or delete the copy, then step 4 |
+    | `other-link` | link to somewhere else | `rm <path>` (a link, safe), then step 4 |
+    | `old-link` | our own link, needs the converted copy | `./install.sh <name>`, no manual step |
+
+    > **Warning:** the script never overwrites or deletes real files. Deleting `<path>`
+    > yourself is permanent, so run the `diff` first.
+
+11. **Remove** an item. This deletes only links that point into this repo:
+
+    ```sh
+    ./install.sh --remove plan-master
+    ```
+
+    Expected: `removed <path>`. Only the names you give are removed, not what they
+    required (remove `plan-explorer` etc. yourself). It warns if an installed item still
+    `requires` what you removed. Real files are skipped, never deleted.
+
+12. **Try it without touching your setup.** Install into a scratch folder instead of `~/.claude`:
+
+    ```sh
+    CLAUDE_CONFIG_DIR=/tmp/claude-test ./install.sh plan-master
+    ```
+
+    Clean up with `./install.sh --remove plan-master` using the same variable, then `rm -r /tmp/claude-test`.
+
+**Done when:** `./install.sh` shows `linked` for every item you chose and `/agents` lists the agents.
+
+`./install.sh --help` prints the script's own usage.
 
 ## Links between skills and agents
 
