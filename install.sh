@@ -27,7 +27,17 @@ src_of() {
   else return 1; fi
 }
 # Agents that need conversion get a generated copy in .build/agents; the others link to the source.
-build_agents() { python3 -I "$REPO/tools/claude-agent.py" "$REPO/agents" "$REPO/.build/agents"; }
+# python3 is optional: without it, or if conversion fails, agents link to their sources
+# (Claude Code then ignores Copilot-style model/tools) and install still works.
+build_agents() {
+  if ! command -v python3 >/dev/null 2>&1; then
+    rm -rf "$REPO/.build/agents"
+    echo "warning: python3 not found, agents are linked unconverted (model/tools ignored by Claude Code)" >&2
+  elif ! python3 -I "$REPO/tools/claude-agent.py" "$REPO/agents" "$REPO/.build/agents"; then
+    rm -rf "$REPO/.build/agents"
+    echo "warning: agent conversion failed, agents are linked unconverted" >&2
+  fi
+}
 target_of() { # <name> <src>: what the installed link should point to
   if [ "$(kind_of "$2")" = agent ] && [ -f "$REPO/.build/agents/$1.md" ]; then echo "$REPO/.build/agents/$1.md"
   else echo "$2"; fi

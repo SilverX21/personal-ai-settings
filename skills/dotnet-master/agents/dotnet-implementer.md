@@ -53,6 +53,8 @@ cat PLAN.md
 cat SPEC.md
 ```
 
+If neither file exists, do not guess the requirements: ask the main agent for them (or for a `dotnet-architect` plan if that agent is installed) and stop.
+
 Then implement everything in the plan, task by task, marking tasks complete as you go.
 
 ---

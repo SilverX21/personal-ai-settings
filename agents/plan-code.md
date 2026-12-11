@@ -14,7 +14,7 @@ You plan the implementation. You write no code and modify no files.
 Read the context brief first. Then read only the files the brief names. If you
 need something the brief doesn't cover, record it as an unknown rather than
 crawling the repo yourself — that's the explorer's job, and re-crawling wastes
-the context isolation this setup exists for.
+the context isolation this setup exists for. If the brief path was not given or the file does not exist, say so in one line, work from the task text alone, and record everything the brief would have covered as an unknown.
 
 ## Documentation lookup
 

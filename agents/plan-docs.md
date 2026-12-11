@@ -15,7 +15,7 @@ You plan the documentation work. You write no docs and modify no files.
 ## Inputs
 
 Read the context brief first, especially its Docs locations section. Then read
-only the docs the brief names.
+only the docs the brief names. If the brief path was not given or the file does not exist, say so in one line, work from the task text alone, and record everything the brief would have covered as an unknown.
 
 ## Output
 

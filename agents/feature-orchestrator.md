@@ -32,6 +32,11 @@ These rules exist to prevent context bloat across multi-agent sessions:
 5. **Use the task list for state** (`TodoWrite` in Claude Code, `todo` in Copilot).
    Track phase completion, iteration count, and open findings as task-list items,
    not inline prose in delegations.
+6. **Delegates are optional.** `backend-developer`, `frontend-developer`,
+   `dotnet-tester`, `code-reviewer`, `principal-software-engineer` and the
+   `security-review` skill may not be installed. If one is missing, do that
+   phase yourself with your own tools, or skip it if it cannot be done safely,
+   and say so in the final report. Never abort only because a delegate is absent.
 
 ---
 

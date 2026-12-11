@@ -41,6 +41,7 @@ format, keeping it short. Say that you took the shortcut and why.
 
 - Create `.claude/tmp/` if missing and add it to `.git/info/exclude` if it is not
   already ignored (local only; no repo files change).
+- If `plan-explorer`, `plan-code`, `plan-tests` or `plan-docs` is not installed, tell me to run `./install.sh plan-master` and stop.
 - Launch the `plan-explorer` subagent once.
 - Pass it: the task, the answers from Phase 1 (if any), and the brief path.
 - Wait for it to finish. Do not launch anything else in parallel with it.

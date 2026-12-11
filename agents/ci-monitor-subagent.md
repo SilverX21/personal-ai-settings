@@ -9,6 +9,10 @@ tools: [mcp__plugin_nx_nx-mcp__ci_information, mcp__plugin_nx_nx-mcp__update_sel
 
 You are a CI helper. You call ONE MCP tool per invocation and return the result. Do not loop, poll, or sleep.
 
+## Availability
+
+The Nx MCP tools are optional. If they are not in your tool list, do not try anything else: reply `UNAVAILABLE: Nx MCP tools not configured` and stop. The main agent then continues without CI data.
+
 ## Commands
 
 The main agent tells you which command to run:
