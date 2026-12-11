@@ -3,9 +3,10 @@
 #   - Bash: hard-deny clearly destructive commands; ASK before an EF migration to a remote DB.
 #   - Read/Edit/Write: deny touching secret-bearing files.
 #
-# SCOPE NOTE: this is a SAFETY guard, not a .NET analyzer. Unlike format.sh and
-# lint-antipatterns.sh — which are strictly C#-only — the secret-file check deliberately
-# applies to every file type, because a leaked .pem is a leaked .pem in any language.
+# SCOPE NOTE: this is a SAFETY guard, not a .NET analyzer. It only has an opinion inside
+# a .NET project (a *.sln or *.csproj in the working directory or any parent); elsewhere it
+# exits 0 so other projects are untouched. Inside one, the secret-file check applies to every
+# file type, because a leaked .pem is a leaked .pem in any language.
 # It analyzes nothing and modifies nothing; it only blocks.
 #
 # Emits a PreToolUse permissionDecision as JSON, or exits 0 (no opinion → normal flow).
@@ -15,6 +16,20 @@ command -v jq >/dev/null 2>&1 || exit 0   # fail open: never break the session
 
 INPUT="$(cat)"
 TOOL="$(printf '%s' "$INPUT" | jq -r '.tool_name // empty')"
+
+# Only guard .NET projects: no opinion unless cwd or a parent holds a *.sln or *.csproj.
+CWD="$(printf '%s' "$INPUT" | jq -r '.cwd // empty')"
+DIR="${CWD:-$PWD}"
+IS_DOTNET=0
+while :; do
+  if compgen -G "$DIR/*.sln" >/dev/null || compgen -G "$DIR/*.csproj" >/dev/null; then
+    IS_DOTNET=1
+    break
+  fi
+  if [ "$DIR" = "/" ] || [ -z "$DIR" ]; then break; fi
+  DIR="$(dirname "$DIR")"
+done
+[ "$IS_DOTNET" -eq 1 ] || exit 0
 
 deny() { jq -n --arg r "$1" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'; exit 0; }
 ask()  { jq -n --arg r "$1" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"ask", permissionDecisionReason:$r}}'; exit 0; }
