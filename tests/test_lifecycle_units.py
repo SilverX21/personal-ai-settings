@@ -272,14 +272,15 @@ class WriteGateTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k != fsops.VALIDATION_ENV}
         with mock.patch.object(fsops, "_exclusive_rename_function", return_value=object()):
             with mock.patch.dict(os.environ, env, clear=True):
-                self.assertIn("not validated on linux", fsops.write_support_problem("linux"))
+                self.assertIn("not validated on freebsd14", fsops.write_support_problem("freebsd14"))
                 self.assertIsNone(fsops.write_support_problem("darwin"))
+                self.assertIsNone(fsops.write_support_problem("linux"))
             for value in ("0", "yes", ""):
                 with self.subTest(value=value), mock.patch.dict(os.environ, {**env, fsops.VALIDATION_ENV: value},
                                                                  clear=True):
-                    self.assertIn("not validated", fsops.write_support_problem("linux"))
+                    self.assertIn("not validated", fsops.write_support_problem("freebsd14"))
             with mock.patch.dict(os.environ, {**env, fsops.VALIDATION_ENV: "1"}, clear=True):
-                self.assertIsNone(fsops.write_support_problem("linux"))
+                self.assertIsNone(fsops.write_support_problem("freebsd14"))
         self.assertIn("not implemented on Windows", fsops.write_support_problem("win32"))
 
 
@@ -383,8 +384,9 @@ class CoordinationTest(LifecycleCase):
     def test_coordination_follows_the_account_home_not_home(self) -> None:
         paths = resolve_paths(str(self.repo), environ={"HOME": "/elsewhere"}, platform="linux",
                               home=Path("/elsewhere"), account_home_dir=Path("/account"))
-        self.assertEqual(paths.coordination, Path("/account/.local/state/personal-ai-settings/coordination"))
-        self.assertEqual(paths.state, Path("/elsewhere/.local/state/personal-ai-settings"))
+        self.assertEqual(paths.coordination,
+                         Path("/account") / ".local" / "state" / "personal-ai-settings" / "coordination")
+        self.assertEqual(paths.state, Path("/elsewhere") / ".local" / "state" / "personal-ai-settings")
 
     @unittest.skipUnless(os.name == "posix", "the password database is POSIX-only")
     def test_a_different_home_variable_resolves_the_same_coordination_directory(self) -> None:
@@ -433,6 +435,7 @@ class CoordinationTest(LifecycleCase):
         self.assertEqual(coord.bound_state_dir(self.paths(), profile), (self.paths().state, None))
         self.assertEqual(tree_inventory(self.base), before)
 
+    @skip_unless_posix_writes
     def test_binding_pins_the_state_directory(self) -> None:
         profile = coord.profile_for(self.claude)
         coord.prepare_coordination_dir(self.paths())

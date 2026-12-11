@@ -32,9 +32,9 @@ from pathlib import Path
 POSIX = os.name == "posix"
 # Platforms whose write path has passed the acceptance suite (real kill, real locks, exclusive
 # rename). Every other platform stays disabled until it has: docs/adr/0013 item 7.
-VALIDATED_WRITE_PLATFORMS = ("darwin",)
-# Test-only seam that lets the acceptance suite run on a platform that is not validated yet
-# (CI sets it on Linux). Not for real use.
+VALIDATED_WRITE_PLATFORMS = ("darwin", "linux")  # linux: CI run 48763656176, 2026-12-11
+# Test-only seam that lets the acceptance suite run on a platform that is not validated yet,
+# to collect that evidence. Not for real use.
 VALIDATION_ENV = "PERSONAL_AI_SETTINGS_VALIDATE_WRITES"
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _DIRECTORY = getattr(os, "O_DIRECTORY", 0)

@@ -341,7 +341,8 @@ in symlink mode. If a probe fails, apply stops before the destination is touched
 | Platform | Exclusive rename | Writes |
 |---|---|---|
 | macOS | `renameatx_np(RENAME_EXCL)` through `ctypes` | Enabled; verified locally |
-| Linux | `renameat2(RENAME_NOREPLACE)` through `ctypes` (glibc 2.28+) | **Disabled until validated.** Apply refuses with a clear reason. CI runs the acceptance suite with the test-only `PERSONAL_AI_SETTINGS_VALIDATE_WRITES=1`; once it passes, Linux joins `fsops.VALIDATED_WRITE_PLATFORMS`. Never set the variable for real use |
+| Linux | `renameat2(RENAME_NOREPLACE)` through `ctypes` (glibc 2.28+) | Enabled; validated by CI (run 48763656176, 2026-12-11, Python 3.11 and 3.15) |
+| Others | — | Disabled until the acceptance suite has passed there (`fsops.VALIDATED_WRITE_PLATFORMS`). The test-only `PERSONAL_AI_SETTINGS_VALIDATE_WRITES=1` lets the suite run to collect that evidence; never set it for real use |
 | Windows | not implemented | **Not implemented in 3A.** Apply refuses with a clear reason. The guard (`fsops.windows_dir_guard`), the lock, reparse rejection and exclusive `os.rename` exist and are tested, but the staging, state and publish path is POSIX-only. Preview, `status` and the `recover` preview work |
 
 Only local filesystems are supported. The acceptance target is process interruption;

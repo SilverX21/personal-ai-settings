@@ -108,7 +108,6 @@ class FilesystemProblemTest(LifecycleCase):
 
 
 @skip_unless_posix_writes
-@skip_unless_posix_writes
 class TamperedBindingTest(LifecycleCase):
     """The binding's directories are data: an untrusted value blocks, it is never read or written."""
 
@@ -149,6 +148,7 @@ class TamperedBindingTest(LifecycleCase):
         self.assertIn("managed copy (copy intact)", self.cli("status").stdout)
 
 
+@skip_unless_posix_writes
 class RebindTest(LifecycleCase):
     def other(self):
         return self.options(state=self.base / "other-state")

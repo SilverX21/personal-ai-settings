@@ -33,10 +33,6 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Run tests
         run: python -m unittest discover -s tests -t . -v
-        env:
-          # Runs the lifecycle acceptance suite on Linux, where writes are not validated yet
-          # (docs/adr/0013 item 7). Test-only; never set it for real use.
-          PERSONAL_AI_SETTINGS_VALIDATE_WRITES: "1"
       # Stale references only warn here; strict freshness is a deliberate, separate run.
       - name: Validate skills
         run: python tools/manage.py validate --standalone

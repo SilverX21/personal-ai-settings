@@ -66,9 +66,10 @@ replacement). This record covers 3A.
    is always allowed. Read-only commands read the binding but never lock or create
    anything.
 7. **Platforms.** Writes are enabled only on platforms whose write path has passed the
-   acceptance suite: macOS today (`fsops.VALIDATED_WRITE_PLATFORMS`). Linux has the code
-   (`renameat2`) but stays disabled until CI, which sets the test-only
-   `PERSONAL_AI_SETTINGS_VALIDATE_WRITES=1`, has run the suite there. The Windows write path (staging
+   acceptance suite (`fsops.VALIDATED_WRITE_PLATFORMS`): macOS (local runs) and Linux
+   (CI run 48763656176 on 2026-12-11, Python 3.11 and 3.15, with the test-only
+   `PERSONAL_AI_SETTINGS_VALIDATE_WRITES=1` that collected the evidence). Any other
+   platform stays disabled until it has the same evidence. The Windows write path (staging
    copy, state writes, guarded publication) is not implemented in 3A, and `install
    --apply` and `recover --apply` refuse there with a clear reason. The building blocks
    it needs exist and are tested on Windows: a directory-handle guard against
