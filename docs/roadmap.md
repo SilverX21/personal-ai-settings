@@ -12,7 +12,7 @@ architecture.
 | 0 | Architecture governance (ADRs, this roadmap) | Implemented, pending owner review | — |
 | 1 | Legacy installer safety; read-only `status` and `doctor`; cross-platform CI | Implemented; CI passes on macOS, Linux and Windows × Python 3.11/3.15 (run 46169772523, 2026-11-28). `install.sh` is POSIX-only and skipped on Windows. Phase 1.1 hardening (link race, parent trust, git scope, diagnostic accuracy) passes CI on all 6 jobs (run 46176609042, 2026-11-28); review fixes pass CI on all 6 jobs (run 48271874705, 2026-12-09) | 0 |
 | 2 | Validation orchestration and the freshness contract | Done; closed by the owner 2026-12-09. CI passes on Linux and Windows × Python 3.11/3.15 at `024a60d` (run 48375405797, 2026-12-09); macOS is tested locally ([ADR 0012](adr/0012-platform-support-without-hosted-macos-ci.md)). The last 6-job run with macOS passed at `6688e72` (run 48299801289) | 1 |
-| 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | Proposed | 1 |
+| 3 | Ownership records and install lifecycle (install, uninstall, update, backup, restore, recovery) | 3A implemented (2026-12-10), pending owner review; full suite passes on macOS (local run); Linux and Windows CI have not run yet ([ADR 0013](adr/0013-ownership-receipts-and-recoverable-install.md)). 3B and 3C proposed | 1 |
 | 4 | Live reconciliation, one component at a time | Proposed | 3 |
 | 5 | Universal safety component (hook language decided first) | Proposed | Hook-language decision |
 | 6 | dotnet-master v1/v2 reconciliation and progressive disclosure | Proposed | Owner review of v1-only content |
@@ -48,7 +48,25 @@ removed from CI and is tested locally
 Ownership receipts with content hashes, selective install and uninstall in copy and
 symlink modes, explicit adoption, backups, restore, interruption recovery and
 concurrency control. Required before any tool may replace or remove an installed
-component.
+component. The owner approved three slices on 2026-12-10: one component per
+command, explicit apply, and no automatic mode conversion.
+
+- **3A, ownership and recoverable install: implemented, pending review.**
+  `manage.py install {skill,agent} NAME --mode {copy,symlink} [--apply]`, `manage.py recover
+  [--apply]`, `manage.py rebind [--apply]` and receipt-aware `status` ([ADR 0013](adr/0013-ownership-receipts-and-recoverable-install.md)).
+  Writes are enabled on macOS only. Linux writes stay disabled until CI has run the
+  acceptance suite there (with the test-only `PERSONAL_AI_SETTINGS_VALIDATE_WRITES=1`). The
+  Windows write path is not implemented, and Windows apply refuses. Its guard, lock and reparse rejection exist and are tested.
+  Still owed:
+  - Linux and Windows CI on Python 3.11 and 3.15. The `renameat2` path and every
+    Windows-only test are unverified until then.
+  - The Windows write path itself, with a real Windows copy and symlink success on a
+    capable host.
+- **3B, update, uninstall and restore: proposal.** Reuse the journal. Keep a verified backup
+  before any replacement or removal, and restore by backup ID.
+- **3C, explicit adoption and installer replacement: proposal.** Exact-match adoption only.
+  `install.sh` becomes a migration entry point, Git hook setup becomes documented opt-in,
+  and `third-party/skill-lock.json` is removed (owner decision 2026-12-10).
 
 ### Phase 4 — Live reconciliation
 
@@ -89,10 +107,10 @@ Discovering a new model never changes the default.
 | Decision | Needed before |
 |---|---|
 | Hook implementation language | Phase 5 |
-| Fate of `third-party/skill-lock.json` (historical snapshot, unused) | Phase 3 |
+| Fate of `third-party/skill-lock.json`: decided 2026-12-10, removed in 3C (provenance stays in Git history) | 3C |
 | Windows directory junction support | Deferred (ADR 0003) |
 | `install.sh --no-git-hooks` (opt out of the `core.hooksPath` side effect of `--apply`) | Proposal; owner decides |
-| Verify installed third-party files against their lock hash (needs the skills CLI hashing rules) | Phase 3 |
+| Verify installed third-party files against their lock hash (needs the skills CLI hashing rules). Deferred out of Phase 3 by the owner, 2026-12-10 | Deferred |
 | `third-party/refresh-manifest.py` honors `CLAUDE_CONFIG_DIR` | Third-party lifecycle work |
 
 ## Deferred (no demonstrated need yet)

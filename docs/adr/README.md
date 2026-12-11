@@ -42,3 +42,4 @@ instead of restating it.
 | [0010](0010-python-for-legacy-installer-apply.md) | Python for legacy installer apply | Accepted |
 | [0011](0011-symlinked-install-directories-are-conflicts.md) | Symlinked skills/ and agents/ are conflicts | Accepted |
 | [0012](0012-platform-support-without-hosted-macos-ci.md) | Platform support without hosted macOS CI | Accepted |
+| [0013](0013-ownership-receipts-and-recoverable-install.md) | Ownership receipts and recoverable install (Phase 3A) | Accepted |

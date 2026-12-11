@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Repository management entry point: read-only `status`, `doctor` and `validate`.
+"""Repository management entry point: read-only `status`, `doctor` and `validate`; `install`,
+`recover` and `rebind`, which preview by default and change nothing without --apply.
 
     python3 tools/manage.py status [--repo DIR] [--claude-dir DIR] [--agents-dir DIR] [--state-dir DIR]
     python3 tools/manage.py doctor [same options]
     python3 tools/manage.py validate [SKILL] [--repo DIR] [--strict] [--standalone] [--require-validators] [--as-of DATE] [--timeout SECONDS]
+    python3 tools/manage.py install {skill,agent} NAME --mode {copy,symlink} [--apply] [same options as status]
+    python3 tools/manage.py recover [--apply] [same options as status]
+    python3 tools/manage.py rebind [--apply] [same options as status]
 
 Exit codes:
     status    0 nothing needs attention · 1 at least one item needs attention · 2 usage error
@@ -11,6 +15,14 @@ Exit codes:
     validate  0 no failed check (by default warnings, skipped and unavailable checks do not
               fail) · 1 at least one failed check, or any skipped or unavailable check with
               --require-validators · 2 usage error
+    install   0 installed, already installed (no-op) or preview ready · 1 blocked or refused,
+              including a pending transaction · 2 usage error
+    recover   0 nothing pending, finished or rolled back (or preview of either) · 1 blocked:
+              everything preserved, pending record kept · 2 usage error
+    rebind    0 rebound, not bound yet, already bound, or preview ready · 1 blocked · 2 usage error
+
+    If the account home is unknown (no usable password-database entry), the coordination
+    directory cannot be located: status and doctor still report, and every write is blocked (1).
 """
 
 import sys
@@ -34,8 +46,8 @@ import re  # noqa: E402
 from datetime import date  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from aisettings import doctor, status, validate  # noqa: E402
-from aisettings.config import resolve_paths  # noqa: E402
+from aisettings import doctor, lifecycle, status, validate  # noqa: E402
+from aisettings.config import default_repo, resolve_paths  # noqa: E402
 
 
 def _shorten_home(text: str) -> str:
@@ -70,7 +82,7 @@ def _positive_seconds(text: str) -> float:
 
 
 def _run_validate(args) -> int:
-    repo = Path(args.repo).absolute() if args.repo else resolve_paths(None, None, None, None).repo
+    repo = Path(args.repo).absolute() if args.repo else default_repo()
     names = validate.discover_skills(repo)
     if not names:
         sys.stderr.write(f"no skills found under {repo / 'skills'}\n")
@@ -87,8 +99,31 @@ def _run_validate(args) -> int:
     return 1 if report.failed else 0
 
 
+def _not_a_repo(paths) -> bool:
+    if (paths.repo / "skills").is_dir():
+        return False
+    sys.stderr.write(f"not a repository root (no skills/): {paths.repo}\n")
+    return True
+
+
+def _run_install(args, paths) -> int:
+    if _not_a_repo(paths):
+        return 2
+    try:
+        component = lifecycle.discover(paths, args.kind, args.name)
+    except ValueError as exc:
+        sys.stderr.write(f"{_shorten_home(str(exc))}\n")
+        return 2
+    if args.apply:
+        outcome = lifecycle.apply_install(paths, component, args.mode)
+    else:
+        outcome = lifecycle.preview_install(paths, component, args.mode)
+    print(_shorten_home(outcome.text()))
+    return outcome.code
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="manage.py", description="Read-only management commands.")
+    parser = argparse.ArgumentParser(prog="manage.py", description="Repository management commands.")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--repo", help="repository root (default: this checkout)")
     common.add_argument("--claude-dir", help="Claude configuration directory (default: $CLAUDE_CONFIG_DIR or ~/.claude)")
@@ -98,6 +133,19 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", parents=[common], help="compare repo components with installed state")
     sub.add_parser("doctor", parents=[common], help="check prerequisites and capabilities")
+    install = sub.add_parser("install", parents=[common],
+                             help="install one first-party skill or agent into a vacant slot (preview by default)")
+    install.add_argument("kind", choices=("skill", "agent"))
+    install.add_argument("name", help="skill directory name, or agent file name (for example helper.md)")
+    install.add_argument("--mode", required=True, choices=("copy", "symlink"),
+                         help="copy (independent of this checkout) or symlink (follows this checkout)")
+    install.add_argument("--apply", action="store_true", help="make the change (default: preview only)")
+    recover = sub.add_parser("recover", parents=[common],
+                             help="finish or roll back an interrupted install (preview by default)")
+    recover.add_argument("--apply", action="store_true", help="make the change (default: preview only)")
+    rebind = sub.add_parser("rebind", parents=[common],
+                            help="move the profile's binding to --state-dir/--agents-dir (preview by default)")
+    rebind.add_argument("--apply", action="store_true", help="make the change (default: preview only)")
     check = sub.add_parser("validate", help="run each skill's own validators (read-only)")
     check.add_argument("skill", nargs="?", help="validate only this skill (default: all)")
     check.add_argument("--repo", help="repository root (default: this checkout)")
@@ -122,9 +170,14 @@ def main(argv=None) -> int:
     if args.command == "validate":
         return _run_validate(args)
     paths = resolve_paths(args.repo, args.claude_dir, args.agents_dir, args.state_dir)
+    if args.command == "install":
+        return _run_install(args, paths)
+    if args.command in ("recover", "rebind"):
+        outcome = (lifecycle.recover if args.command == "recover" else lifecycle.rebind)(paths, args.apply)
+        print(_shorten_home(outcome.text()))
+        return outcome.code
     if args.command == "status":
-        if not (paths.repo / "skills").is_dir():
-            sys.stderr.write(f"not a repository root (no skills/): {paths.repo}\n")
+        if _not_a_repo(paths):
             return 2
         report = status.build_status(paths)
         print(_shorten_home(status.render(report)))

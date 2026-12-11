@@ -1,17 +1,22 @@
 """`status`: compare repository components with what is installed. Read-only.
 
-Ownership is never inferred. Without ownership records (planned, not built) every
-first-party install is "ownership unknown", whatever its name, content or link target.
+Ownership is never inferred. Only a committed lifecycle receipt (docs/adr/0013) makes a
+first-party install "managed"; without one it is "ownership unknown", whatever its name,
+content or link target. Receipts are read from an atomic snapshot of the state document;
+nothing is locked or written.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
 from . import fsinspect as fs
+from . import ownership
+from .state import component_key
 from .config import CLAUDE_DIR_ENV, Paths, relative_claude_dir_message, state_dir_problem
 from .registries import (KNOWN_LOCK_VERSION, JsonDoc, PluginValues, SettingsView, SkillLock,
                          compare_folder_hashes, folder_hash_kind, read_desired_third_party,
@@ -22,6 +27,7 @@ ATTENTION, INFO = "attention", "info"
 SAMPLE = 5
 AGENT_READ_LIMIT = 1024 * 1024
 THIRD_PARTY_SECTION = "Third-party (desired vs observed)"
+LIFECYCLE_SECTION = "Lifecycle state"
 HASH_KIND_LABELS = {"git-tree": "git tree SHA-1", "content-sha256": "content SHA-256"}
 _FRONT_MATTER_RE = re.compile(r"\A---\n(.*?)^---[ \t]*$", re.DOTALL | re.MULTILINE)
 _MODEL_RE = re.compile(r"^model:\s*(\S+)\s*$", re.MULTILINE)
@@ -107,17 +113,41 @@ def _describe_comparison(cmp: fs.Comparison) -> str:
     return "; ".join(parts)
 
 
-def _check_install(report: StatusReport, section: str, item: Install, native_names: set[str]) -> None:
+def _check_managed(report: StatusReport, section: str, name: str, receipt: dict) -> None:
+    """A receipt exists: report whether the installed object still matches it."""
+    check = ownership.check_receipt(report.paths, receipt)
+    mode = receipt["mode"]
+    if check.status == "intact":
+        drift = "; source drift: the repo content changed since install (flows through the link)" \
+            if check.source_drift else ""
+        report.add(INFO, section, name, f"managed {mode} ({check.detail}){drift}")
+    elif check.status == "drift":
+        report.add(ATTENTION, section, name, f"managed {mode}, drift: {check.detail}")
+    elif check.status == "missing":
+        report.add(ATTENTION, section, name, f"managed {mode}, missing: {check.detail}")
+    elif check.status == "conflict":
+        report.add(ATTENTION, section, name, f"managed {mode}, conflict: {check.detail}")
+    else:
+        report.add(ATTENTION, section, name, f"managed {mode}, not verified: {check.detail}")
+
+
+def _check_install(report: StatusReport, section: str, item: Install, native_names: set[str],
+                   receipt: dict | None = None) -> None:
     name, source, target, expect_dir = item.name, item.source, item.target, item.is_dir
+    if receipt is not None:
+        _check_managed(report, section, name, receipt)
+        if name in native_names:
+            report.add(ATTENTION, "Name collisions", name, "also listed in the native skills lock")
+        return
     info = fs.inspect_path(target)
-    ownership = "ownership unknown"
+    unknown = "ownership unknown"
     if info.kind == "missing":
         report.add(INFO, section, name, "not installed")
     elif info.kind == "symlink":
         if not info.target_exists:
             report.add(ATTENTION, section, name, f"dangling symlink -> {info.link_target}")
         elif fs.same_location(target, source):
-            report.add(INFO, section, name, f"symlink to this repo; content follows the repo ({ownership})")
+            report.add(INFO, section, name, f"symlink to this repo; content follows the repo ({unknown})")
         else:
             report.add(ATTENTION, section, name, f"symlink points elsewhere -> {info.link_target}")
     elif info.kind == "reparse":
@@ -134,15 +164,15 @@ def _check_install(report: StatusReport, section: str, item: Install, native_nam
             cmp = fs.compare_signatures({"file": fs.file_signature(source)}, {"file": fs.file_signature(target)})
         kind = "real directory" if expect_dir else "real file"
         if cmp.verdict == "identical":
-            report.add(INFO, section, name, f"{kind}, content identical to repo ({ownership})")
+            report.add(INFO, section, name, f"{kind}, content identical to repo ({unknown})")
         elif cmp.verdict == "line-endings-only":
-            report.add(INFO, section, name, f"{kind}, identical except line endings ({ownership})")
+            report.add(INFO, section, name, f"{kind}, identical except line endings ({unknown})")
         elif cmp.verdict == "incomplete":
             report.add(ATTENTION, section, name, f"{kind}, comparison incomplete (unreadable, special or vanished entry, or too large)")
         else:
             detail = _describe_comparison(cmp) if expect_dir else "content differs"
             report.add(ATTENTION, section, name,
-                       f"{kind}, divergent copy — not necessarily unauthorized ({ownership}): {detail}")
+                       f"{kind}, divergent copy — not necessarily unauthorized ({unknown}): {detail}")
     if name in native_names:
         report.add(ATTENTION, "Name collisions", name, "also listed in the native skills lock")
 
@@ -165,12 +195,13 @@ def _check_case_collisions(report: StatusReport, wanted: list[str], present: lis
 # --- sections -----------------------------------------------------------------
 
 
-def _first_party(report: StatusReport, native_names: set[str]) -> None:
+def _first_party(report: StatusReport, native_names: set[str], receipts: dict[str, dict]) -> None:
     p = report.paths
     skills = repo_skills(p.repo)
     for name in skills:
         _check_install(report, "First-party skills",
-                       Install(name, p.repo / "skills" / name, p.claude_skills / name, True), native_names)
+                       Install(name, p.repo / "skills" / name, p.claude_skills / name, True), native_names,
+                       receipts.get(component_key("skill", name)))
         if fs.inspect_path(p.native_skills / name).kind != "missing":
             report.add(ATTENTION, "Name collisions", name, f"same name exists in {p.native_skills}")
         if fs.inspect_path(p.repo / "skills" / name / ".claude-plugin" / "plugin.json").kind == "file":
@@ -178,7 +209,8 @@ def _first_party(report: StatusReport, native_names: set[str]) -> None:
     agents = repo_agents(p.repo)
     for name in agents:
         _check_install(report, "First-party agents",
-                       Install(name, p.repo / "agents" / name, p.claude_agents / name, False), set())
+                       Install(name, p.repo / "agents" / name, p.claude_agents / name, False), set(),
+                       receipts.get(component_key("agent", name)))
     installed_skills, err = fs.list_dir(p.claude_skills)
     if err:
         report.add(ATTENTION, "Installed entries", str(p.claude_skills), err)
@@ -187,7 +219,10 @@ def _first_party(report: StatusReport, native_names: set[str]) -> None:
         report.add(ATTENTION, "Installed entries", str(p.claude_agents), err)
     _check_case_collisions(report, skills, installed_skills, str(p.claude_skills))
     _check_case_collisions(report, agents, installed_agents, str(p.claude_agents))
-    _other_entries(report, installed_skills, installed_agents, set(skills), set(agents), native_names)
+    managed_skills = {r["id"] for r in receipts.values() if r["kind"] == "skill"}
+    managed_agents = {r["id"] for r in receipts.values() if r["kind"] == "agent"}
+    _other_entries(report, installed_skills, installed_agents, set(skills) | managed_skills,
+                   set(agents) | managed_agents, native_names)
 
 
 def _other_entries(report: StatusReport, installed_skills: list[str], installed_agents: list[str],
@@ -402,10 +437,36 @@ def _registries(report: StatusReport, obs: Observed) -> None:
         report.add(ATTENTION, section, CLAUDE_DIR_ENV, message)
 
 
+def _lifecycle(report: StatusReport, view: ownership.StateView) -> None:
+    p = report.paths
+    section = LIFECYCLE_SECTION
+    for problem in view.problems:
+        report.add(ATTENTION, section, "state", f"{problem} (installs are blocked until resolved)")
+    doc = view.doc
+    if doc is None:
+        return
+    if os.path.realpath(view.state_dir) != os.path.realpath(p.state):
+        report.add(INFO, section, "state directory", f"receipts read from the bound state directory {view.state_dir}")
+    pending = doc.pending
+    if pending is not None:
+        report.add(ATTENTION, section, "pending transaction",
+                   f"{pending['operation']} ({pending['action']} {pending['kind']} {pending['id']}, phase "
+                   f"{pending['phase']}); run `manage.py recover` (preview first)")
+    repo = ({component_key("skill", n) for n in repo_skills(p.repo)}
+            | {component_key("agent", n) for n in repo_agents(p.repo)})
+    for key in sorted(k for k in doc.receipts if k not in repo):
+        # The installed object is still checked: a copy does not need its source.
+        _check_managed(report, section, f"{key} (no longer in repo)", doc.receipts[key])
+    if doc.receipts:
+        report.add(INFO, section, "receipts", f"{len(doc.receipts)} managed component(s)")
+
+
 def build_status(paths: Paths) -> StatusReport:
     report = StatusReport(paths)
     obs = read_observed(paths)
-    _first_party(report, obs.lock.names)
+    view = ownership.load_view(paths)
+    _first_party(report, obs.lock.names, view.doc.receipts if view.doc else {})
+    _lifecycle(report, view)
     _third_party(report, obs)
     _models(report, obs)
     _registries(report, obs)
@@ -414,7 +475,7 @@ def build_status(paths: Paths) -> StatusReport:
 
 SECTION_ORDER = ("First-party skills", "First-party agents", "Name collisions", "Installed entries",
                  "Other installed skills (not in this repo)", "Other installed agents (not in this repo)",
-                 THIRD_PARTY_SECTION, "Model configuration", "Native registries and settings")
+                 THIRD_PARTY_SECTION, "Model configuration", LIFECYCLE_SECTION, "Native registries and settings")
 
 
 def render(report: StatusReport) -> str:
@@ -434,5 +495,6 @@ def render(report: StatusReport) -> str:
         for f in findings:
             mark = "!" if f.severity == ATTENTION else " "
             lines.append(f"  {mark} {f.subject:<{width}}  {f.message}")
-    lines += ["", f"{report.attention} item(s) need attention (marked !). Ownership is never inferred."]
+    lines += ["", f"{report.attention} item(s) need attention (marked !). Ownership is never inferred: "
+              "only a lifecycle receipt makes a component managed."]
     return "\n".join(lines)

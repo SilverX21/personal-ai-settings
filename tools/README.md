@@ -3,14 +3,20 @@
 Repository management tooling ([ADR 0008](../docs/adr/0008-management-tooling.md)).
 Python standard library only; no packages to install.
 
-Three **read-only** commands exist (`status` and `doctor` from Phase 1, `validate` from Phase 2). Nothing installs, adopts, repairs or
-removes components yet; that needs ownership tooling planned in
+Three **read-only** commands (`status` and `doctor` from Phase 1, `validate` from Phase 2)
+and two lifecycle commands from Phase 3A (`install` and `recover`). The lifecycle commands
+preview by default and change nothing without `--apply`
+([ADR 0013](../docs/adr/0013-ownership-receipts-and-recoverable-install.md)). Nothing
+updates, uninstalls, adopts or repairs components yet; those are 3B and 3C in
 [`../docs/roadmap.md`](../docs/roadmap.md).
 
 ```sh
 python3 tools/manage.py status   # repo components vs what is installed
 python3 tools/manage.py doctor   # prerequisites and platform capabilities
 python3 tools/manage.py validate # each skill's own validators (see below)
+python3 tools/manage.py install skill aws-master --mode copy   # preview; add --apply to install
+python3 tools/manage.py recover                                # preview; add --apply to recover
+python3 tools/manage.py rebind --state-dir DIR                 # preview; add --apply to move the binding
 ```
 
 On Windows, use the launcher you have (`py tools\manage.py status` or `python ...`).
@@ -25,7 +31,7 @@ release (3.15).
 
 ## Options
 
-`status` and `doctor` accept the same options (`validate` takes its own, below). Explicit options win over environment variables.
+`status`, `doctor`, `install`, `recover` and `rebind` accept the same options (`validate` takes its own, below). Explicit options win over environment variables.
 
 | Option | Default |
 |---|---|
@@ -42,8 +48,38 @@ Platform state directories, all outside provider-owned directories:
 | Linux | `$XDG_STATE_HOME/personal-ai-settings` (absolute values only), else `~/.local/state/personal-ai-settings` |
 | Windows | `%LOCALAPPDATA%\personal-ai-settings` |
 
-Read-only commands never create the state directory. A state directory inside the
-Claude or native skills directory is reported as an error.
+Read-only commands and previews never create the state directory. A state directory inside the
+Claude or native skills directory is reported as an error, and `install --apply` refuses it.
+
+The **coordination directory** holds one writer lock and one state binding per provider
+profile. It is fixed per user account and does not follow `$HOME`, `--state-dir`,
+`--repo`, `XDG_STATE_HOME` or `LOCALAPPDATA`. Two invocations that disagree about those
+must still meet at the same lock. On macOS and Linux, `~` below means the account's home
+in the password database, not `$HOME`. If the account has no usable entry there, the
+coordination directory is unknown and never replaced by `$HOME`: `status` and `doctor`
+still report (and say so), and every `--apply` is blocked with exit 1.
+
+| Platform | Coordination directory |
+|---|---|
+| macOS | `~/Library/Application Support/personal-ai-settings/coordination` |
+| Linux | `~/.local/state/personal-ai-settings/coordination` |
+| Windows | `%USERPROFILE%\AppData\Local\personal-ai-settings\coordination` |
+
+`$PERSONAL_AI_SETTINGS_COORD_DIR` (absolute values only) overrides it, for isolated tests.
+It is a documented **test-only seam**: do not set it for real use.
+
+Every writer also takes a second non-blocking kernel lock on the configuration root
+directory itself. The root is opened read-only and nothing is written into it. Writers
+with a different `$HOME` or override therefore still cannot run at the same time.
+
+What a different override can still do: after a crash, a writer using a different
+coordination directory does not see the other's pending record or binding. It cannot
+overwrite or lose anything:
+- install publishes only into a vacant slot;
+- a published but uncommitted object is an occupied, unmanaged slot;
+- recovery acts only on objects whose identity and content match its own journal.
+
+It can, though, leave the two namespaces disagreeing about what is managed.
 
 ## status
 
@@ -85,10 +121,27 @@ user-scope settings (`settings.json` in the Claude directory) are read, not proj
 local or managed settings.
 
 Ownership is **never inferred**. Matching content, matching names or a symlink into
-this repo do not make a component repository-managed; without ownership records every
-first-party install is "ownership unknown". A divergent copy is not necessarily an
-unauthorized change. Native registry entries are evidence, not proof that files are
-intact.
+this repo do not make a component repository-managed. Only a committed lifecycle receipt
+does (see [install](#install)); without one, a first-party install is "ownership
+unknown". A divergent copy is not necessarily an unauthorized change. Native registry
+entries are evidence, not proof that files are intact.
+
+With receipts, `status` reports each managed component as:
+
+| Report | Meaning |
+|---|---|
+| `managed copy (copy intact)` | The installed object is the one installed, with the same strict fingerprint |
+| `managed copy, drift` | The copy was edited, or entries were added or removed (line endings and the executable bit count) |
+| `managed symlink (link intact); source drift` | The link is untouched; the content of the checkout it points to changed since install (whatever `--repo` names now). Expected for symlinks |
+| `managed …, conflict` | The object was replaced or the link pointed elsewhere, or `skills/`/`agents/` is not a plain directory |
+| `managed …, missing` | The receipt exists, the object does not |
+| `managed …, not verified` | The object could not be read completely |
+
+The **Lifecycle state** section reports a pending transaction (with its operation ID),
+corrupt or unsupported state, a `--state-dir` that differs from the profile's binding
+(receipts are then read from the bound directory), a state document that changed while
+it was read, and receipts whose component is no longer in the repo. `status` reads an
+atomic snapshot and never takes the writer lock.
 
 From live settings only `model` and `enabledPlugins` are read; other keys are never
 printed. The home directory is shown as `~`.
@@ -108,11 +161,13 @@ Windows it is inferred from Developer Mode and elevation (read-only) and reporte
 likely, unlikely or unknown.
 
 A missing optional or component-specific tool is reported without failing the command.
+The coordination directory is listed too; when it is unknown or overlaps a provider
+directory it is a warning (lifecycle writes are blocked), not a failure.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | All required prerequisites present |
-| 1 | A required prerequisite is missing (Python 3.11+, git, a valid repo root, a state directory outside provider directories) |
+| 1 | A required prerequisite is missing (Python 3.11+, git, a valid repo root, a state directory that does not overlap provider directories) |
 | 2 | Usage error |
 
 ## validate
@@ -184,10 +239,189 @@ problem in those skills still fails.
 
 Not implemented: `--changed` (deferred, see the roadmap) and model-policy checks (Phase 9).
 
+## install
+
+```sh
+python3 tools/manage.py install skill aws-master --mode copy             # preview
+python3 tools/manage.py install skill aws-master --mode copy --apply     # install
+python3 tools/manage.py install agent plan-code.md --mode symlink --apply
+```
+
+Installs **one** repository component (`skills/<name>/` or `agents/<name>.md`) to
+`<claude>/skills/<name>` or `<claude>/agents/<name>.md`. `--mode` is required: `copy` is
+independent of this checkout; `symlink` follows it. There is no fallback between modes:
+when symlinks cannot be created, the install fails ([ADR 0003](../docs/adr/0003-installation-modes-and-unmanaged-components.md)).
+
+It installs only into a **vacant** slot. Each of these blocks the install, and nothing
+is changed:
+
+- anything already at the destination without a receipt, even an identical copy, a link
+  into this repo, an empty directory or a dangling link;
+- a receipt whose object is missing, replaced, pointed elsewhere or drifted, or that records
+  the other mode (mode conversion is not supported);
+- a name the native manager owns (listed in the skills lock, or present in the native
+  skills directory), compared case-insensitively. A missing lock is fine, but an
+  unreadable or malformed one blocks, because native ownership cannot be ruled out. So
+  does a `~/.agents` that is a file or a link to one, which would otherwise look absent;
+- an entry that differs from the name only by case or Unicode form, in the install
+  directory or the repo;
+- a `skills/` or `agents/` that is a link or not a directory ([ADR 0011](../docs/adr/0011-symlinked-install-directories-are-conflicts.md));
+- a source with links, junctions, hard-linked files, special files or unreadable
+  entries;
+- corrupt, unsupported or differently bound state, or a pending transaction;
+- a platform without the required capabilities (see below).
+
+A retry of a successful install is a no-op ("nothing to do") while the receipt, mode and
+installed object still match. The request must match too: for a symlink the link text, for a
+copy the source fingerprint. Installing from another checkout, or after the source changed,
+is blocked rather than reported as "nothing to do", because replacing a managed object is an
+update (Phase 3B). A copy includes every file in the source, including
+Finder's `.DS_Store`, and sets modes to 0644, or 0755 for directories and owner-executable
+files. Editing an installed copy is reported as drift.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Installed, already installed (no-op), or preview ready |
+| 1 | Blocked or refused (reasons listed); nothing was changed, or a pending transaction was kept for `recover` |
+| 2 | Usage error (unknown component, missing `--mode`, not a repo root) |
+
+### State and trust boundaries
+
+| Location | Trusted? | Behavior |
+|---|---|---|
+| Configuration root and its ancestors | Yes, as given | Links followed. Must already exist; install never creates it. |
+| `skills/`, `agents/` below the root | No | Must be plain directories. Created (0755) when missing and left in place afterwards. Opened `O_NOFOLLOW` and pinned by descriptor. Rechecked before publication and verified after it. |
+| Destination name | No | Published with a rename that refuses any existing name, relative to the pinned directory. |
+| State directory | Owner-selected | `<state>/profiles/<profile>/state.json` plus `staging/`. Must neither lie inside nor contain a provider directory, and must be on the same filesystem as the configuration root (checked by the preview too). |
+| Coordination directory | Fixed per user account (test override only) | `<profile>.lock` (never deleted) and `<profile>.json` (binding). |
+| Configuration root (as a lock) | Yes, as given | Opened read-only and locked with `flock` by every writer; never written. |
+
+The **profile** is the configuration root's filesystem identity (device and inode). A
+symlinked, case-variant or otherwise aliased spelling of the same root uses the same
+lock and binding. The first apply that is about to write binds the profile to the
+state directory and native directory in use, after every check has passed. A blocked or
+refused apply binds nothing. A later apply with a different `--state-dir` or
+`--agents-dir` is refused and points to `rebind` (below). A second checkout uses the
+same lock, binding and pending transaction.
+
+The binding is validated on every read with the same rule that is applied before it is
+written (`config.overlap_problem`), so a layout accepted once is never refused later. Its
+state and native directories must be normalized absolute paths, recorded resolved (so
+aliases of one directory agree). The state directory must not overlap the configuration
+root or the native directory, in either direction, and the native directory must not
+overlap the configuration root. A binding that fails this "cannot be trusted": `status` reports
+it, and every install, recover and rebind is refused, so a hand-edited binding can never
+point the tool at a provider directory. Fix or remove the file by hand.
+
+The **state document** is versioned and validated field by field. Unknown fields or
+versions, a destination that differs from the one derived from the component key, a
+malformed identity, or a receipt whose recorded profile (key and canonical configuration
+root) is not this profile block every write. A receipt copied from another profile's state
+can never authorize anything. A missing document means no receipts: every
+installed object is then unmanaged.
+
+**Apply sequence** (under the lock):
+
+1. Re-run every check, including that the state directory is on the destination
+   filesystem. Bind the profile only once they pass.
+2. Record `staging`. Copy or link into staging, then verify the staged object and
+   re-verify the source.
+3. Record `intent` with the expected identities.
+4. Recheck the destination, native ownership and the install directory.
+5. Publish.
+6. Verify, then commit the receipt atomically.
+7. Remove staging and clear the record.
+
+Files, directories and the state document are flushed in that order.
+
+**Capabilities.** Before the first write, apply probes the exclusive rename in the
+staging area against an empty directory and a dangling link, and probes symlink creation
+in symlink mode. If a probe fails, apply stops before the destination is touched.
+
+| Platform | Exclusive rename | Writes |
+|---|---|---|
+| macOS | `renameatx_np(RENAME_EXCL)` through `ctypes` | Enabled; verified locally |
+| Linux | `renameat2(RENAME_NOREPLACE)` through `ctypes` (glibc 2.28+) | **Disabled until validated.** Apply refuses with a clear reason. CI runs the acceptance suite with the test-only `PERSONAL_AI_SETTINGS_VALIDATE_WRITES=1`; once it passes, Linux joins `fsops.VALIDATED_WRITE_PLATFORMS`. Never set the variable for real use |
+| Windows | not implemented | **Not implemented in 3A.** Apply refuses with a clear reason. The guard (`fsops.windows_dir_guard`), the lock, reparse rejection and exclusive `os.rename` exist and are tested, but the staging, state and publish path is POSIX-only. Preview, `status` and the `recover` preview work |
+
+Only local filesystems are supported. The acceptance target is process interruption;
+durability after a system crash is not claimed.
+
+## recover
+
+```sh
+python3 tools/manage.py recover          # preview: what is pending and what recovery would do
+python3 tools/manage.py recover --apply
+```
+
+| Phase recorded | Observed | Recovery |
+|---|---|---|
+| `staging` | anything | Discard staging. Nothing was published. |
+| `intent` | staged object intact | Discard staging. Never published. |
+| `intent` | destination holds exactly the recorded object | Move it back to staging (exclusive rename), then discard. The slot is vacant again and no receipt is written. |
+| `intent` | the object is gone from both places | Clear the record. |
+| `rolling-back` | the object back in staging and still the recorded one, or still only at the destination | Resume the rollback. Identity and content are rechecked right before the move: an object edited since it was observed stays at the destination and recovery stops. An edit in the remaining instant before the rename ends up in staging, preserved, and recovery stops. |
+| `removing` | an interrupted delete of the verified staged object | Finish the delete. |
+| `committed` | receipt present | Keep object and receipt; remove transaction leftovers only. |
+| any | foreign or edited object, replaced `skills/`, unreadable entries | **Blocked**: everything is preserved, the pending record is kept, and the operation ID and locations are printed. |
+
+A `skills/` or `agents/` directory that the install created stays after a rollback,
+empty; removing it is left to the owner, since another tool may have started using it.
+
+Repeating `recover` after another interruption converges. Exit 0 means nothing was
+pending, or recovery finished or rolled back; exit 1 means blocked.
+
+## rebind
+
+```sh
+python3 tools/manage.py rebind --state-dir NEW_DIR           # preview
+python3 tools/manage.py rebind --state-dir NEW_DIR --apply
+```
+
+Moves the profile's binding to the given `--state-dir` and `--agents-dir`, under the
+writer lock. A changed state directory is refused while the currently bound state holds
+receipts or a pending transaction, or cannot be read. Rebinding would hide them, and
+moving receipts is not supported. Run `recover` first, with the old `--state-dir`. A
+change of the native directory alone is always allowed: the receipts stay where they are.
+The old state directory is left as it is. Preview notes when the new directory already
+holds state for this profile.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Rebound, nothing bound yet, already bound to these directories, or preview ready |
+| 1 | Blocked (reasons listed); the binding is unchanged |
+| 2 | Usage error |
+
+### Recovery walkthrough (fixture-safe)
+
+Run in a throwaway directory. Nothing touches your real `~/.claude`:
+
+```sh
+T=$(mktemp -d); mkdir -p "$T/claude"
+export PERSONAL_AI_SETTINGS_COORD_DIR="$T/coord"
+O=(--claude-dir "$T/claude" --agents-dir "$T/agents" --state-dir "$T/state")
+python3 tools/manage.py install skill aws-master --mode copy "${O[@]}"           # preview
+python3 tools/manage.py install skill aws-master --mode copy --apply "${O[@]}"   # install
+python3 tools/manage.py status "${O[@]}"                # "managed copy (copy intact)"
+echo edit >> "$T/claude/skills/aws-master/SKILL.md"
+python3 tools/manage.py status "${O[@]}"                # "managed copy, drift"
+```
+
+To see recovery, interrupt an apply with Ctrl-C or `kill -9`. Then `status` shows
+`pending transaction <id>`, and any install is blocked until you run
+`recover` (preview) and `recover --apply`. The tests interrupt at each step with a
+test-only barrier (`PERSONAL_AI_SETTINGS_TEST_BARRIER`, inert unless its directory and
+an `arm-<point>` file exist).
+
 ## Safety properties
 
+These describe `status`, `doctor`, `validate` and the `install`/`recover`/`rebind` previews. For the
+writes made by `--apply`, see [install](#install) and [recover](#recover).
+
 - Only `lstat`, `readlink`, `scandir`, `realpath` and reads. No writes, caches, locks or
-  temporary files; Python bytecode caching is disabled for these commands. (Running the
+  temporary files; Python bytecode caching is disabled for these commands. Previews read
+  the state binding and document but never create the state directory, the coordination
+  directory or a lock file. (Running the
   test suite does create `__pycache__/` folders; they are gitignored.)
 - Symlinks and reparse points are recorded, never traversed; directory walks are capped
   at 20,000 entries and report "comparison incomplete" beyond that. On POSIX each
@@ -209,7 +443,7 @@ Not implemented: `--changed` (deferred, see the roadmap) and model-policy checks
 
 ## Legacy installer
 
-`install.sh` (POSIX only) stays until Phase 3 replaces it. Preview is the default;
+`install.sh` (POSIX only) stays until Phase 3C replaces it with a migration entry point. Preview is the default;
 `--apply` creates only missing links and never replaces, moves or removes anything.
 
 Filesystem trust assumptions:
@@ -255,3 +489,13 @@ run 46176609042 (2026-11-28) confirmed these skips before the tree-walk test was
 Installer race tests are deterministic: shims on `PATH` change the filesystem right before
 `python3` creates a link. The same shims also wrap `ln`, so a regression back to
 `ln -s` would be caught by the same tests.
+
+Lifecycle tests (`tests/test_lifecycle_*.py`) run the real CLI in subprocesses against
+fixture repo, provider, native, state and coordination directories. `HOME` is pointed at
+the fixture and `CLAUDE_CONFIG_DIR`, `XDG_STATE_HOME`, `LOCALAPPDATA` and the state
+override are removed. A class-level guard fails the run if the real default state or
+coordination directory changes. Interruptions use real `SIGKILL` at named barriers, and
+contention uses real kernel locks between processes. On macOS and Linux the
+Windows-only tests skip (gate, guard, junction, Windows rename and `st_nlink`). On
+Windows the lifecycle write tests skip because the write path is not implemented there. The gate,
+guard, lock, junction and preview tests still run.

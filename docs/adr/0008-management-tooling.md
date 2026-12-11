@@ -36,4 +36,6 @@ isolated tests without new dependencies.
 
 - Supported Python versions: [`../../tools/README.md`](../../tools/README.md). Phase 1
   delivers the read-only `status` and `doctor` commands; Phase 2 adds the read-only
-  `validate` command. Nothing in the tooling installs, adopts or removes components yet.
+  `validate` command. Phase 3A adds `install`, `recover` and `rebind`
+  ([ADR 0013](0013-ownership-receipts-and-recoverable-install.md)); nothing adopts or
+  removes components yet.

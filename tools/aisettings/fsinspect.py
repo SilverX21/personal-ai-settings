@@ -67,6 +67,10 @@ class PathInfo:
     target_exists: bool | None = None
     error: str | None = None
 
+    def describe(self) -> str:
+        """The kind, with the link text for a symlink."""
+        return f"symlink -> {self.link_target}" if self.kind == "symlink" else self.kind
+
 
 def _is_reparse(st: os.stat_result) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & _REPARSE_FLAG)

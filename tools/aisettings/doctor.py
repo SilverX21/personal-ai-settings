@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import MIN_PYTHON
 from . import fsinspect as fs
-from .config import CLAUDE_DIR_ENV, Paths, relative_claude_dir_message, state_dir_problem
+from .config import CLAUDE_DIR_ENV, Paths, coordination_dir_problem, relative_claude_dir_message, state_dir_problem
 from .registries import JsonDoc, read_installed_plugins, read_skill_lock
 
 REQUIRED, COMPONENT, OPTIONAL, CAPABILITY, LOCATION = (
@@ -111,6 +111,10 @@ def run_doctor(paths: Paths, *, which=shutil.which, platform: str | None = None,
     problem = state_dir_problem(paths)
     report.add(REQUIRED, "state directory location", MISSING if problem else OK,
                problem or f"{paths.state} (outside provider directories)")
+    # Only lifecycle writes need it, so an unknown location warns instead of failing doctor.
+    problem = coordination_dir_problem(paths)
+    report.add(REQUIRED, "coordination directory", WARN if problem else OK,
+               f"{problem}; lifecycle writes are blocked" if problem else str(paths.coordination))
 
     # Component-specific prerequisites: missing ones affect only that component.
     bash = which("bash")
