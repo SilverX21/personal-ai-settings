@@ -1,22 +1,8 @@
 ---
 description: "Provide principal-level software engineering guidance with focus on engineering excellence, technical leadership, and pragmatic implementation."
 name: principal-software-engineer
-argument-hint: "Ask me anything about software design, code quality, testing strategies, or technical leadership. I can also review code snippets and provide feedback."
-tools:
-  [
-    vscode,
-    execute,
-    read,
-    agent,
-    edit,
-    search,
-    web,
-    browser,
-    azure-mcp/search,
-    "github/*",
-    todo,
-  ]
-model: ["Claude Opus 5.5 (copilot)", "Claude Opus 5.5 (anthropic)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
+tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch, Agent, TodoWrite
+model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 
 # Principal software engineer mode instructions

@@ -4,12 +4,8 @@ description: >
   Build or extend React + Vite UI components, pages, hooks, and data-fetching
   logic for this project. Use when implementing screens, TanStack Query
   hooks, Zustand slices, SignalR subscriptions, or any apps/web or libs/* slice.
-argument-hint: >
-  Describe the frontend slice: screen/component, user flow, API endpoints consumed,
-  auth requirements, real-time data needs, and whether apps/web is scaffold-only.
-tools: [vscode, execute, read, agent, edit, search, web, todo]
-model: ["Claude Sonnet 5.5 (copilot)", "Claude Sonnet 5.5 (anthropic)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
-user-invocable: true
+tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch, Agent, TodoWrite
+model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 
 # Frontend Developer
@@ -155,9 +151,7 @@ export function useDevices(workspaceId: string) {
   return useQuery({
     queryKey: ["workspaces", workspaceId, "devices"],
     queryFn: async () => {
-      const { data } = await apiClient.get(
-        `/workspaces/${workspaceId}/devices`,
-      );
+      const { data } = await apiClient.get(`/workspaces/${workspaceId}/devices`);
       return z.array(DeviceSchema).parse(data);
     },
     staleTime: 5 * 60 * 1000,

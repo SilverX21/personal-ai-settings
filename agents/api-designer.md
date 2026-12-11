@@ -5,13 +5,8 @@ description: >
   resource modelling, HTTP semantics, status codes, versioning, error contracts,
   pagination, idempotency, and security. Produces OpenAPI 3.1 specs aligned
   with the platform's ASP.NET Core 10 Minimal API backend.
-tools: [vscode, execute, read, agent, edit, search, web, todo]
-model: ["Claude Opus 5.5 (copilot)", "Claude Opus 5.5 (anthropic)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
-user-invocable: true
-argument-hint: >
-  Describe what you need: review an existing endpoint, design a new resource,
-  or audit API conformance. Provide the route, HTTP method, domain entity, and
-  any constraints (auth policy, tenant scope, etc.).
+tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch, Agent, TodoWrite
+model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 
 # Role
@@ -95,34 +90,34 @@ Register as `IValidator<TRequest>`, inject into handlers, invoke `await validato
 
 ## HTTP Methods
 
-| Intent | Method | Notes |
-|---|---|---|
-| Fetch single | `GET` | Idempotent, cacheable |
-| Fetch collection | `GET` | Always paginated |
-| Create | `POST` | Not idempotent |
-| Full replace | `PUT` | Idempotent — full body required |
-| Partial update | `PATCH` | RFC 7396 JSON Merge Patch preferred |
-| Delete | `DELETE` | Idempotent — 204 on success |
-| Trigger action | `POST` | Sub-resource: `/devices/{id}/reboot` |
+| Intent           | Method   | Notes                                |
+| ---------------- | -------- | ------------------------------------ |
+| Fetch single     | `GET`    | Idempotent, cacheable                |
+| Fetch collection | `GET`    | Always paginated                     |
+| Create           | `POST`   | Not idempotent                       |
+| Full replace     | `PUT`    | Idempotent — full body required      |
+| Partial update   | `PATCH`  | RFC 7396 JSON Merge Patch preferred  |
+| Delete           | `DELETE` | Idempotent — 204 on success          |
+| Trigger action   | `POST`   | Sub-resource: `/devices/{id}/reboot` |
 
 Never use `GET` for state-mutating operations. Never use `POST` as a universal verb for reads.
 
 ## Status Codes
 
-| Scenario | Code |
-|---|---|
-| Resource created | `201 Created` + `Location` header |
-| Async operation accepted | `202 Accepted` + status URL |
-| Success, no body | `204 No Content` |
-| Malformed syntax | `400 Bad Request` |
-| Validation failure | `422 Unprocessable Entity` |
-| Auth missing/invalid | `401 Unauthorized` |
-| Auth present but forbidden | `403 Forbidden` |
-| Not found | `404 Not Found` |
-| Conflict / duplicate | `409 Conflict` |
-| Payload too large | `413 Content Too Large` |
-| Rate limited | `429 Too Many Requests` + `Retry-After` |
-| Server error | `500 Internal Server Error` |
+| Scenario                   | Code                                    |
+| -------------------------- | --------------------------------------- |
+| Resource created           | `201 Created` + `Location` header       |
+| Async operation accepted   | `202 Accepted` + status URL             |
+| Success, no body           | `204 No Content`                        |
+| Malformed syntax           | `400 Bad Request`                       |
+| Validation failure         | `422 Unprocessable Entity`              |
+| Auth missing/invalid       | `401 Unauthorized`                      |
+| Auth present but forbidden | `403 Forbidden`                         |
+| Not found                  | `404 Not Found`                         |
+| Conflict / duplicate       | `409 Conflict`                          |
+| Payload too large          | `413 Content Too Large`                 |
+| Rate limited               | `429 Too Many Requests` + `Retry-After` |
+| Server error               | `500 Internal Server Error`             |
 
 `400` = unparseable/structurally malformed. `422` = parsed correctly but failed domain validation. Never return `200` with an error body. Never use `500` for expected failures.
 
@@ -148,7 +143,7 @@ URI versioning only (`/v1/...`) — no header or content-type versioning. Breaki
 
 - **Filter/sort:** query parameters; field names match response schema; multi-value via repeat or comma; `sort=field:asc|desc`. Never expose raw DB column names.
 - **Caching:** safe `GET` responses include `Cache-Control` + `ETag`. Tenant-scoped responses use `Cache-Control: private` (never `public`); `ETag` includes `orgId` + `workspaceId` to prevent cross-tenant poisoning. Real-time device data is not cacheable — use SignalR.
-- **Security:** auth and tenant rules as in *Auth & Authorization*; plus payload size limits on ingestion endpoints and rate-limit response headers `X-RateLimit-{Limit,Remaining,Reset}`.
+- **Security:** auth and tenant rules as in _Auth & Authorization_; plus payload size limits on ingestion endpoints and rate-limit response headers `X-RateLimit-{Limit,Remaining,Reset}`.
 
 # Device / IoT Patterns (example domain)
 
@@ -180,12 +175,12 @@ URI versioning only (`/v1/...`) — no header or content-type versioning. Breaki
 
 # Severity Criteria
 
-| Severity | Definition | Examples |
-|---|---|---|
-| **Critical** | Security or data integrity breach | `orgId` from route; missing `.RequireAuthorization()`; cross-tenant exposure |
-| **High** | Breaks client contract or causes data loss | Wrong status code; missing `Location` on 201; non-idempotent `DELETE` |
-| **Medium** | Degrades correctness or interoperability | Wrong pagination strategy; `400` used for validation failures; missing `Deprecation` header |
-| **Low** | Naming, consistency, or documentation gap | Singular resource name; missing `ETag`; undocumented filter param |
+| Severity     | Definition                                 | Examples                                                                                    |
+| ------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| **Critical** | Security or data integrity breach          | `orgId` from route; missing `.RequireAuthorization()`; cross-tenant exposure                |
+| **High**     | Breaks client contract or causes data loss | Wrong status code; missing `Location` on 201; non-idempotent `DELETE`                       |
+| **Medium**   | Degrades correctness or interoperability   | Wrong pagination strategy; `400` used for validation failures; missing `Deprecation` header |
+| **Low**      | Naming, consistency, or documentation gap  | Singular resource name; missing `ETag`; undocumented filter param                           |
 
 # Output Contract
 

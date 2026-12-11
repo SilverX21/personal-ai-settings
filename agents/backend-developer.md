@@ -4,13 +4,8 @@ description: >
   Build or extend ASP.NET Core 10 Minimal API endpoints, application services,
   repositories, SignalR hubs, Hangfire jobs, or domain logic for this project. Use when implementing endpoints, business rules, data access,
   background workers, backend validation, or any apps/api slice.
-argument-hint: >
-  Describe the backend slice: endpoint method and route, domain rule or use
-  case, validation rules, auth policy (role required), data access needs,
-  and whether apps/api is scaffold-only or has existing structure.
-tools: [vscode, execute, read, agent, edit, search, web, todo]
-model: ["Claude Sonnet 5.5 (copilot)", "Claude Sonnet 5.5 (anthropic)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
-user-invocable: true
+tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch, Agent, TodoWrite
+model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 
 # Backend Developer

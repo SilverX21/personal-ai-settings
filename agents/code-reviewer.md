@@ -5,13 +5,8 @@ description: >
   expertise across Clean Architecture, DDD, security, performance, async correctness,
   EF Core, and testability. Use for architectural reviews, security audits, and
   generating a compact handoff for the backend-developer agent.
-tools: [search, read, grep, glob]
-model: ["GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)", "Claude Opus 5.5 (copilot)", "Claude Opus 5.5 (anthropic)"]
-user-invocable: true
-argument-hint: >
-  Specify files or layers to review (e.g., "apps/api/Controllers/TelemetryController.cs
-  and its service"). Optionally scope to a focus area: security | performance |
-  architecture | async | testability. Defaults to Critical and High issues only.
+tools: Read, Grep, Glob
+model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 
 # Role

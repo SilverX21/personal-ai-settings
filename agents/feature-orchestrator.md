@@ -5,11 +5,8 @@ description: >
   architecture design, implementation, testing, security review, and code review
   in a structured loop. Re-runs implementation and tests if review findings are
   critical, until the feature passes or the iteration cap is reached.
-argument-hint: >
-  Describe the feature: affected layers (api/web/libs/infra), domain rules,
-  acceptance criteria, auth requirements, and any known constraints.
-tools: [vscode, execute, read, agent, edit, search, web, todo]
-model: ["Claude Opus 5.5 (copilot)", "Claude Opus 5.5 (anthropic)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
+tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch, Agent, TodoWrite
+model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
 ---
 
 # Feature Orchestrator
@@ -158,16 +155,16 @@ Open follow-up items: [list from todo]
 
 ## Agent Selection Reference
 
-| Layer                 | Implementation agent          | Notes                              |
-| --------------------- | ----------------------------- | ---------------------------------- |
-| `apps/api` only       | `backend-developer`           | ASP.NET Core 10, EF Core, Dapper   |
-| `apps/web` only       | `frontend-developer`          | React + Vite, MSAL, TanStack Query |
-| `apps/api + apps/web` | `backend-developer`, then `frontend-developer` | One slice, two agents    |
-| `infrastructure/*`    | none                          | Handle directly; tell the user     |
-| Tests (API)           | `dotnet-tester`               | xUnit v3, Testcontainers           |
-| Tests (web)           | `frontend-developer`          | Vitest, written first in Phase 2   |
-| Architecture design   | `principal-software-engineer` | Always Phase 1                     |
-| Review (all)          | `code-reviewer`               | Phase 4 security + Phase 5 quality |
+| Layer                 | Implementation agent                           | Notes                              |
+| --------------------- | ---------------------------------------------- | ---------------------------------- |
+| `apps/api` only       | `backend-developer`                            | ASP.NET Core 10, EF Core, Dapper   |
+| `apps/web` only       | `frontend-developer`                           | React + Vite, MSAL, TanStack Query |
+| `apps/api + apps/web` | `backend-developer`, then `frontend-developer` | One slice, two agents              |
+| `infrastructure/*`    | none                                           | Handle directly; tell the user     |
+| Tests (API)           | `dotnet-tester`                                | xUnit v3, Testcontainers           |
+| Tests (web)           | `frontend-developer`                           | Vitest, written first in Phase 2   |
+| Architecture design   | `principal-software-engineer`                  | Always Phase 1                     |
+| Review (all)          | `code-reviewer`                                | Phase 4 security + Phase 5 quality |
 
 ---
 
