@@ -115,9 +115,10 @@ has_destructive_rm() {
   return 1
 }
 
+# True if a branch name, bare or as refs/heads/<name>, is protected.
 is_protected_name() {
-  local p
-  for p in $PROTECTED_BRANCHES; do [ "$1" = "$p" ] && return 0; done
+  local name="${1#refs/heads/}" p
+  for p in $PROTECTED_BRANCHES; do [ "$name" = "$p" ] && return 0; done
   return 1
 }
 
@@ -133,7 +134,7 @@ is_protected_ref() {
     done
     return 1
   fi
-  is_protected_name "${d#refs/heads/}"
+  is_protected_name "$d"
 }
 
 # Make a dir from the command (relative to the hook's cwd) absolute. Fails when unknown (`cd -`).
@@ -150,9 +151,9 @@ current_branch() {
   git -C "$d" symbolic-ref --short -q HEAD 2>/dev/null
 }
 
-# True if a refspec that is forced (by + or a force flag) can update main/master from <dir>:
-# a main/master or wildcard destination, HEAD/@ while main/master is checked out, or `:`,
-# which pushes every branch that exists on both sides, main included.
+# True if a refspec that is forced (by + or a force flag) can update a protected branch from
+# <dir>: a protected or wildcard destination, HEAD/@ while a protected branch is checked out,
+# or `:`, which pushes every branch that exists on both sides, protected ones included.
 forced_ref_hits_protected() {
   local s
   s="$(unquote "$1")"; s="${s#+}"
@@ -163,43 +164,43 @@ forced_ref_hits_protected() {
   esac
 }
 
-# True if a push with no refspec, run in <dir>, updates main/master by force. git picks the
-# refspecs like this:
-#   1. remote.<remote>.push, if set: each entry forced by + or by <force>=1 is checked, and
-#      with <prune>=1 so is each wildcard entry (prune deletes what it matches, forced or not);
-#   2. otherwise push.default (<pdef> from `git -c` wins over the repo config), only when
-#      <force>=1: main/master checked out; matching (every shared branch, main included);
-#      upstream/tracking with branch.<b>.merge set to main/master.
-# <remote> is the remote named in the command, if any; else the one git would use.
+# True if the push parsed into PUSH_* has no refspec and updates a protected branch by force.
+# git picks the refspecs like this:
+#   1. remote.<remote>.push, if set: each entry forced by + or by PUSH_FORCE is checked, and
+#      with PUSH_PRUNE so is each wildcard entry (prune deletes what it matches, forced or not);
+#   2. otherwise push.default (PUSH_DEFAULT from `git -c` wins over the repo config), only when
+#      PUSH_FORCE: a protected branch checked out; matching (every shared branch, protected
+#      ones included); upstream/tracking with branch.<b>.merge set to one.
+# PUSH_REMOTE is the remote named in the command, if any; else the one git would use.
 bare_push_hits_protected() {
-  local d force="$2" pdef="$3" r="$4" prune="${5:-0}" b s specs m
-  d="$(abs_dir "$1")" || return 1
-  git -C "$d" rev-parse -q --git-dir >/dev/null 2>&1 || return 1
-  b="$(current_branch "$d")"    # empty when detached: matching and remote.*.push still apply
-  if [ -z "$r" ]; then
-    [ -n "$b" ] && r="$(git -C "$d" config --get "branch.$b.pushRemote" 2>/dev/null)"
-    [ -n "$r" ] || r="$(git -C "$d" config --get remote.pushDefault 2>/dev/null)"
-    [ -n "$r" ] || { [ -n "$b" ] && r="$(git -C "$d" config --get "branch.$b.remote" 2>/dev/null)"; }
-    r="${r:-origin}"
+  local dir remote="$PUSH_REMOTE" push_default="$PUSH_DEFAULT" branch spec specs upstream_ref
+  dir="$(abs_dir "$PUSH_DIR")" || return 1
+  git -C "$dir" rev-parse -q --git-dir >/dev/null 2>&1 || return 1
+  branch="$(current_branch "$dir")"    # empty when detached: matching and remote.*.push still apply
+  if [ -z "$remote" ]; then
+    [ -n "$branch" ] && remote="$(git -C "$dir" config --get "branch.$branch.pushRemote" 2>/dev/null)"
+    [ -n "$remote" ] || remote="$(git -C "$dir" config --get remote.pushDefault 2>/dev/null)"
+    [ -n "$remote" ] || { [ -n "$branch" ] && remote="$(git -C "$dir" config --get "branch.$branch.remote" 2>/dev/null)"; }
+    remote="${remote:-origin}"
   fi
-  specs="$(git -C "$d" config --get-all "remote.$r.push" 2>/dev/null)"
+  specs="$(git -C "$dir" config --get-all "remote.$remote.push" 2>/dev/null)"
   if [ -n "$specs" ]; then
-    while IFS= read -r s; do
-      [ "$prune" -eq 1 ] && [[ "$s" == *'*'* ]] && is_protected_ref "$s" && return 0
-      [[ "$s" == +* ]] || [ "$force" -eq 1 ] || continue
-      forced_ref_hits_protected "$s" "$d" && return 0
+    while IFS= read -r spec; do
+      $PUSH_PRUNE && [[ "$spec" == *'*'* ]] && is_protected_ref "$spec" && return 0
+      [[ "$spec" == +* ]] || $PUSH_FORCE || continue
+      forced_ref_hits_protected "$spec" "$dir" && return 0
     done <<< "$specs"
     return 1
   fi
-  [ "$force" -eq 1 ] || return 1
-  is_protected_name "$b" && return 0
-  [ -n "$pdef" ] || pdef="$(git -C "$d" config --get push.default 2>/dev/null)"
-  case "$pdef" in
+  $PUSH_FORCE || return 1
+  is_protected_name "$branch" && return 0
+  [ -n "$push_default" ] || push_default="$(git -C "$dir" config --get push.default 2>/dev/null)"
+  case "$push_default" in
     matching) return 0 ;;
     upstream|tracking)
-      [ -n "$b" ] || return 1
-      m="$(git -C "$d" config --get "branch.$b.merge" 2>/dev/null)" || return 1
-      is_protected_name "${m#refs/heads/}" ;;
+      [ -n "$branch" ] || return 1
+      upstream_ref="$(git -C "$dir" config --get "branch.$branch.merge" 2>/dev/null)" || return 1
+      is_protected_name "$upstream_ref" ;;
     *) return 1 ;;
   esac
 }
@@ -219,6 +220,79 @@ join_dir() {
   if [[ "$t" == /* ]]; then printf '%s' "$t"; else printf '%s/%s' "$base" "$t"; fi
 }
 
+# Parsed state of one `git push` segment, set by parse_push_segment. Flags are the words
+# true/false, so `$PUSH_FORCE && $PUSH_PROTECTED` reads as it means.
+PUSH_SEEN=false PUSH_HIT=false PUSH_DIR="" PUSH_DEFAULT="" PUSH_REMOTE="" PUSH_NPOS=0
+PUSH_FORCE=false PUSH_DELETE=false PUSH_ALL=false PUSH_TAGS=false PUSH_PRUNE=false
+PUSH_PROTECTED=false PUSH_WILDCARD=false PUSH_HEAD=false
+
+# Parse one segment into PUSH_*, run with working dir <wd>; the other args are its tokens.
+#   PUSH_SEEN: it is a `git push`; PUSH_HIT: a single refspec already proves a hit (a +
+#   refspec, an empty-source one like :main, or --mirror). `git -C <dir>` moves PUSH_DIR.
+#   PUSH_PROTECTED/PUSH_WILDCARD/PUSH_HEAD: a refspec names a protected branch, a wildcard
+#   that can match one, or HEAD/@. PUSH_NPOS counts positionals (remote + refspecs).
+parse_push_segment() {
+  local wd="$1" tok arg flags flag stage=0 skip=0
+  shift
+  PUSH_SEEN=false PUSH_HIT=false PUSH_DIR="$wd" PUSH_DEFAULT="" PUSH_REMOTE="" PUSH_NPOS=0
+  PUSH_FORCE=false PUSH_DELETE=false PUSH_ALL=false PUSH_TAGS=false PUSH_PRUNE=false
+  PUSH_PROTECTED=false PUSH_WILDCARD=false PUSH_HEAD=false
+  for tok in "$@"; do
+    tok="${tok#(}"; tok="${tok%)}"
+    [ -n "$tok" ] || continue                   # a lone ( or ), not a remote or refspec
+    case "$stage" in
+      0) [ "$tok" = git ] && stage=1 PUSH_DIR="$wd" PUSH_DEFAULT=""; continue ;;
+      1)  # global options between git and push: -C <dir>, -c <k=v>, --no-pager, ...
+        if [ "$skip" -eq 2 ]; then skip=0 PUSH_DIR="$(join_dir "$PUSH_DIR" "$tok")"
+        elif [ "$skip" -eq 1 ]; then
+          skip=0 arg="$(unquote "$tok")"
+          # config keys are case-insensitive: -c Push.Default=upstream counts too.
+          [[ "$(printf '%s' "${arg%%=*}" | tr '[:upper:]' '[:lower:]')" == push.default ]] && PUSH_DEFAULT="${arg#*=}"
+        elif [ "$tok" = push ]; then stage=2
+        elif [ "$tok" = -C ]; then skip=2
+        elif [ "$tok" = -c ]; then skip=1
+        elif [[ "$tok" != -* ]]; then stage=0
+        fi
+        continue ;;
+    esac
+    # push options that take a separate value: the value is not a remote or refspec.
+    if [ "$skip" -eq 1 ]; then skip=0; continue; fi
+    arg="$(unquote "$tok")"
+    case "$arg" in
+      --force|--force-with-lease|--force-with-lease=*|--force-if-includes) PUSH_FORCE=true ;;
+      --delete) PUSH_DELETE=true ;;
+      --all|--branches) PUSH_ALL=true ;;
+      --tags) PUSH_TAGS=true ;;
+      --prune) PUSH_PRUNE=true ;;
+      --mirror) PUSH_HIT=true ;;
+      --push-option|--repo|--receive-pack|--exec) skip=1 ;;
+      --*) ;;
+      -*) # short flags, clustered (-uf); -o takes the rest of the word or the next one as its
+          # value, so -oforce is a push option, not -f.
+        flags="${arg#-}"
+        while [ -n "$flags" ]; do
+          flag="${flags:0:1}" flags="${flags:1}"
+          case "$flag" in
+            f) PUSH_FORCE=true ;;
+            d) PUSH_DELETE=true ;;
+            o) [ -n "$flags" ] || skip=1; flags="" ;;
+          esac
+        done ;;
+      *)
+        PUSH_NPOS=$((PUSH_NPOS + 1))
+        [ "$PUSH_NPOS" -eq 1 ] && { PUSH_REMOTE="$arg"; continue; }
+        case "$arg" in
+          +*) forced_ref_hits_protected "$arg" "$PUSH_DIR" && PUSH_HIT=true ;;
+          :) PUSH_PROTECTED=true ;;              # matching: protected branches included
+          :*) is_protected_ref "$arg" && PUSH_HIT=true ;;
+          HEAD|@) PUSH_HEAD=true ;;
+          *) if is_protected_ref "$arg"; then PUSH_PROTECTED=true; [[ "$arg" == *'*'* ]] && PUSH_WILDCARD=true; fi ;;
+        esac ;;
+    esac
+  done
+  [ "$stage" -eq 2 ] && PUSH_SEEN=true
+}
+
 # True if one `git push` segment, run with working dir <wd>, force-pushes or deletes a
 # protected branch. The tokens follow <wd>.
 #   - a force flag anywhere (before or after the refspec) plus a protected refspec (wildcards
@@ -230,73 +304,18 @@ join_dir() {
 #   - --prune with a wildcard refspec that can match a protected branch, or with --all: git
 #     deletes every remote branch that has no local counterpart;
 #   - --all/--branches with a force flag, or --mirror, which force-updates every branch.
-# `git -C <dir>` moves the dir further.
 push_segment_hits_protected() {
-  local wd="$1" tok u s c stage=0 skip=0 force=0 prot=0 wild=0 npos=0 cur=0 del=0 all=0 tags=0 prune=0
-  local dir="$1" pdef="" remote=""
-  shift
-  for tok in "$@"; do
-    tok="${tok#(}"; tok="${tok%)}"
-    [ -n "$tok" ] || continue                   # a lone ( or ), not a remote or refspec
-    case "$stage" in
-      0) [ "$tok" = git ] && stage=1 dir="$wd" pdef=""; continue ;;
-      1)  # global options between git and push: -C <dir>, -c <k=v>, --no-pager, ...
-        if [ "$skip" -eq 2 ]; then skip=0 dir="$(join_dir "$dir" "$tok")"
-        elif [ "$skip" -eq 1 ]; then
-          skip=0 u="$(unquote "$tok")"
-          # config keys are case-insensitive: -c Push.Default=upstream counts too.
-          [[ "$(printf '%s' "${u%%=*}" | tr '[:upper:]' '[:lower:]')" == push.default ]] && pdef="${u#*=}"
-        elif [ "$tok" = push ]; then stage=2
-        elif [ "$tok" = -C ]; then skip=2
-        elif [ "$tok" = -c ]; then skip=1
-        elif [[ "$tok" != -* ]]; then stage=0
-        fi
-        continue ;;
-    esac
-    # push options that take a separate value: the value is not a remote or refspec.
-    if [ "$skip" -eq 1 ]; then skip=0; continue; fi
-    u="$(unquote "$tok")"
-    case "$u" in
-      --force|--force-with-lease|--force-with-lease=*|--force-if-includes) force=1 ;;
-      --delete) del=1 ;;
-      --all|--branches) all=1 ;;
-      --tags) tags=1 ;;
-      --prune) prune=1 ;;
-      --mirror) return 0 ;;
-      --push-option|--repo|--receive-pack|--exec) skip=1 ;;
-      --*) ;;
-      -*) # short flags, clustered (-uf); -o takes the rest of the word or the next one as its
-          # value, so -oforce is a push option, not -f.
-        s="${u#-}"
-        while [ -n "$s" ]; do
-          c="${s:0:1}" s="${s:1}"
-          case "$c" in
-            f) force=1 ;;
-            d) del=1 ;;
-            o) [ -n "$s" ] || skip=1; s="" ;;
-          esac
-        done ;;
-      *)
-        npos=$((npos + 1))
-        [ "$npos" -eq 1 ] && { remote="$u"; continue; }
-        case "$u" in
-          +*) forced_ref_hits_protected "$u" "$dir" && return 0 ;;
-          :) prot=1 ;;                          # matching: protected branches included
-          :*) is_protected_ref "$u" && return 0 ;;
-          HEAD|@) cur=1 ;;
-          *) if is_protected_ref "$u"; then prot=1; [[ "$u" == *'*'* ]] && wild=1; fi ;;
-        esac ;;
-    esac
-  done
-  [ "$stage" -eq 2 ] || return 1
-  [ $((del & prot)) -eq 1 ] && return 0
-  [ $((prune & (wild | all))) -eq 1 ] && return 0
-  [ $((force & (prot | all))) -eq 1 ] && return 0
-  if [ "$npos" -le 1 ] && [ $((tags | all)) -eq 0 ]; then
-    bare_push_hits_protected "$dir" "$force" "$pdef" "$remote" "$prune"
-  elif [ $((force & cur)) -eq 1 ]; then
+  parse_push_segment "$@"
+  $PUSH_SEEN || return 1
+  $PUSH_HIT && return 0
+  $PUSH_DELETE && $PUSH_PROTECTED && return 0
+  $PUSH_PRUNE && { $PUSH_WILDCARD || $PUSH_ALL; } && return 0
+  $PUSH_FORCE && { $PUSH_PROTECTED || $PUSH_ALL; } && return 0
+  if [ "$PUSH_NPOS" -le 1 ] && ! $PUSH_TAGS && ! $PUSH_ALL; then
+    bare_push_hits_protected
+  elif $PUSH_FORCE && $PUSH_HEAD; then
     # HEAD pushes to the same name, not to the upstream.
-    is_protected_name "$(current_branch "$dir")"
+    is_protected_name "$(current_branch "$PUSH_DIR")"
   else
     return 1
   fi

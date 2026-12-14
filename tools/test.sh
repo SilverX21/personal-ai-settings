@@ -187,7 +187,7 @@ ONRPM="$W/on-rp-main"; gitrepo "$ONRPM" main; git -C "$ONRPM" config remote.orig
 g allow "$ONRPM" Bash command 'git push -f'               # the config pushes feat only, not main
 g deny  "$ONRPM" Bash command 'git push -f origin HEAD'
 
-# --tags pushes only tags (checked against git 2.56): no default push of main.
+# --tags pushes only tags, so -f --tags leaves the remote main alone (observed with git 2.56.1).
 for c in 'git push -f --tags' 'git push --tags -f origin' 'git push --force --tags origin'; do g allow "$ONMAIN" Bash command "$c"; done
 for c in 'git push -f --tags origin HEAD' 'git push -f --tags origin main'; do g deny "$ONMAIN" Bash command "$c"; done
 
@@ -198,7 +198,7 @@ for c in 'git push -fo ci.skip origin main' 'git push -uf -oci.skip origin main'
   gb deny "$c"
 done
 
-# --prune deletes remote branches with no local counterpart (checked against git 2.56).
+# --prune deletes remote branches with no local counterpart (observed with git 2.56.1).
 for c in "git push --prune origin 'refs/heads/*:refs/heads/*'" 'git push --prune origin refs/heads/*:refs/heads/*' \
          'git push --prune --all origin' "git push origin --prune 'refs/*:refs/*'"; do gb deny "$c"; done
 for c in "git push --prune origin 'refs/heads/feature/*:refs/heads/feature/*'" 'git push --prune origin main' \
@@ -210,7 +210,8 @@ g allow "$ONPR" Bash command 'git push'
 git -C "$ONPR" config remote.origin.push 'refs/heads/feature/*:refs/heads/feature/*'
 g allow "$ONPR" Bash command 'git push --prune'
 
-# rm -i stays denied: `yes | rm -ri /` answers every prompt, and the guard can't see the pipe.
+# Review 001 Finding #4, rm -i: deliberately not allowed on a root-ish target, because
+# `yes | rm -ri /` answers every prompt and the guard can't see the pipe. These pin that decision.
 for c in 'rm -ri /' 'yes | rm -ri /' 'rm -rif /' 'rm -rI ~' 'rm --interactive -r ~'; do gb deny "$c"; done
 # ...but on a safe relative target it is allowed, like any other rm there.
 gb allow 'rm -ri bin'
@@ -222,6 +223,19 @@ for c in 'git push -f origin release' 'git push origin :release' "git push --pru
   GUARD="$W/guard-release.sh" gb deny "$c"
 done
 GUARD="$W/guard-release.sh" gb deny 'git push -f origin main'
+# One name check serves every refspec form: bare, refs/heads/<name>, + and wildcard.
+for c in 'git push -f origin refs/heads/release' 'git push origin +refs/heads/release' \
+         "git push -f origin 'refs/heads/rel*'" 'git push origin +HEAD:refs/heads/release'; do
+  GUARD="$W/guard-release.sh" gb deny "$c"
+done
+gb allow 'git push -f origin refs/heads/release'
+
+# Each push flag reaches the verdict on its own, and flags from one push never leak into the next.
+for c in 'git push --delete origin main' 'git push -d origin master' 'git push --prune --all' \
+         'git push --mirror' 'git push --all -f' 'git push origin :main'; do gb deny "$c"; done
+for c in 'git push --delete origin feature' 'git push --prune origin feature' 'git push --tags' \
+         'git push --all' 'git push -d origin feature && git push origin main' \
+         'git push -f origin feature && git push origin main'; do gb allow "$c"; done
 gb allow 'git push -f origin release'
 reason="$(jq -n --arg c "$NET" '{tool_name:"Bash",cwd:$c,tool_input:{command:"git push origin :main"}}' | "$GUARD" \
           | jq -r '.hookSpecificOutput.permissionDecisionReason')"
