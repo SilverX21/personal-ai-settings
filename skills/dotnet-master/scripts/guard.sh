@@ -375,9 +375,11 @@ push_segment_hits_protected() {
 # The ( and ) of one segment that are not quoted or escaped, in order, set in PARENS. Text in
 # quotes is not shell syntax, so a quoted paren must not open or close a group. segments() cuts
 # at ; | & even inside quotes, so the quote state in PAREN_QUOTE carries over to the next
-# segment: the caller sets it to "" before the first one.
+# segment: the caller sets it to "" before the first one. Two forms this scan does not model
+# flip the quote state: $'…', a $( or backtick inside "…", and a # comment. A ${…} can hold a literal ).
+# They set PAREN_UNSURE=1 and the caller then stops trusting its dir tracking.
 unquoted_parens() {
-  local text="$1" i=0 c
+  local text="$1" i=0 c n
   PARENS=""
   while [ "$i" -lt "${#text}" ]; do
     c="${text:$i:1}"
@@ -386,8 +388,19 @@ unquoted_parens() {
     elif [ "$c" = '\' ]; then
       i=$((i + 1))                              # skip the escaped character
     elif [ -n "$PAREN_QUOTE" ]; then
-      [ "$c" = "$PAREN_QUOTE" ] && PAREN_QUOTE=""
+      n="${text:$((i + 1)):1}"
+      if [ "$c" = "$PAREN_QUOTE" ]; then PAREN_QUOTE=""
+      elif [ "$c" = '`' ] || { [ "$c" = '$' ] && { [ "$n" = '(' ] || [ "$n" = '{' ]; }; }; then PAREN_UNSURE=1
+      fi
     else
+      [ "$c" = '$' ] && [ "${text:$((i + 1)):1}" = "'" ] && PAREN_UNSURE=1
+      # ${…} can hold a literal ), as in ${x:-)}: it is not a group close.
+      [ "$c" = '$' ] && [ "${text:$((i + 1)):1}" = '{' ] && PAREN_UNSURE=1
+      # A # at the start of a word (also right after a ( or )) begins a comment: bash ignores the rest of the line, so a quote
+      # or paren in it is not syntax. Stop here, and do not trust the dir tracking.
+      if [ "$c" = '#' ] && { [ "$i" -eq 0 ] || [[ "${text:$((i - 1)):1}" == [[:space:]\(\)] ]]; }; then
+        PAREN_UNSURE=1; break
+      fi
       case "$c" in
         "'"|'"') PAREN_QUOTE="$c" ;;
         '('|')') PARENS="$PARENS$c" ;;
@@ -401,9 +414,10 @@ unquoted_parens() {
 # Walks the segments and tracks the dir each one runs in: the hook's cwd, moved by any earlier
 # `cd`/`pushd` (also as `( cd` or `{ cd`). push_segment_hits_protected judges each push.
 has_protected_push() {
-  local seg tok u wd=. i ns=0 closes=0 parens
-  local -a toks saved
+  local seg tok u wd=. i ns=0 closes=0 parens d
+  local -a toks saved seen=(.)
   PAREN_QUOTE=""
+  PAREN_UNSURE=""
   while IFS= read -r seg; do
     # A ( … ) subshell's cd ends at its ): restore the dir saved when it opened. { … } runs in
     # the current shell, so its cd carries on. Closes apply after the segment that holds them.
@@ -414,6 +428,8 @@ has_protected_push() {
     # Every unquoted ( and ) counts, so $(…) opens and closes its own level and cannot end the
     # ( … ) group around it early, and a quoted paren cannot end or open one at all.
     unquoted_parens "$seg"
+    # A case pattern like `a)` has a ) that closes no group, and the scan cannot tell it apart.
+    for tok in "${toks[@]}"; do [ "$tok" = case ] && PAREN_UNSURE=1; done
     parens="$PARENS"
     while [ -n "$parens" ]; do
       if [ "${parens:0:1}" = '(' ]; then saved[$ns]="$wd"; ns=$((ns + 1)); else closes=$((closes + 1)); fi
@@ -432,9 +448,14 @@ has_protected_push() {
         tok="$u"; break
       done
       wd="$(join_dir "$wd" "${tok:-~}")"
+      seen+=("$wd")
       continue
     fi
     push_segment_hits_protected "$wd" "${toks[@]}" && return 0
+    # Quote state is unreliable, so the dir may be wrong: fail closed, judge every dir seen.
+    if [ -n "$PAREN_UNSURE" ]; then
+      for d in "${seen[@]}"; do push_segment_hits_protected "$d" "${toks[@]}" && return 0; done
+    fi
   done < <(segments "$1")
   return 1
 }

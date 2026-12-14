@@ -266,6 +266,26 @@ for c in "( cd $ONFEAT && echo \")\" && git push -f )" "( cd $ONFEAT && echo \"(
   g allow "$ONMAIN" Bash command "$c"                      # push runs in feat, whatever the quotes hold
 done
 
+# $'…' and a $( or backtick inside "…" flip the scan's quote state: fail closed, judge every dir seen.
+g deny "$ONMAIN" Bash command "( cd $ONFEAT && echo \$'\\'' ) && git push -f"
+g deny "$ONFEAT" Bash command "( cd $ONMAIN && echo \"\$(echo \")\")\" && git push -f )"
+g deny "$ONMAIN" Bash command "( cd $ONFEAT && echo \"\`echo )\`\" ) && git push -f"
+g allow "$ONFEAT" Bash command "( cd $ONFEAT && echo \$'x' ) && git push -f"   # no protected dir seen
+
+# A # comment is ignored by bash: a quote in it must not hide the ) on the next line.
+g deny  "$ONMAIN" Bash command "$(printf '( cd %s # it\47s\n) && git push -f' "$ONFEAT")"
+g deny  "$ONMAIN" Bash command "$(printf '( cd %s # a ( b\n) && git push -f' "$ONFEAT")"
+g deny  "$ONMAIN" Bash command "( cd $ONFEAT # note
+ git push -f )"   # fail closed: start dir is judged too
+g deny  "$ONMAIN" Bash command "$(printf '( cd %s && (# it\47s\n) ) && git push -f' "$ONFEAT")"   # # right after (
+g deny  "$ONMAIN" Bash command "$(printf '( cd %s && (true)# it\47s\n) && git push -f' "$ONFEAT")"   # # right after )
+# A ) that closes no group (case pattern, ${x:-)}) must not restore the dir: fail closed.
+g deny  "$ONFEAT" Bash command "( cd $ONMAIN && case x in a) true;; esac; git push -f )"
+g deny  "$ONFEAT" Bash command "( cd $ONMAIN && echo \${x:-)} && git push -f )"
+g deny  "$ONFEAT" Bash command "( cd $ONMAIN && echo \"\${x:-)}\" && git push -f )"
+g allow "$ONFEAT" Bash command "( cd $ONFEAT && case x in a) true;; esac; git push -f )"   # no protected dir seen
+g allow "$ONMAIN" Bash command "echo a#b && git push origin feature"   # # inside a word is not a comment
+
 # PROTECTED_BRANCHES is the one list of protected names; the deny message names them.
 sed "s/^PROTECTED_BRANCHES=.*/PROTECTED_BRANCHES='main master release'/" "$GUARD" > "$W/guard-release.sh"
 chmod +x "$W/guard-release.sh"
