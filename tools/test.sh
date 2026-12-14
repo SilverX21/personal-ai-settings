@@ -3,16 +3,16 @@
 #
 #   ./tools/test.sh
 #
-# Covers: dotnet-master guard.sh (project detection, secret files, rm, force-push),
+# Covers: dotnet-master guard.sh (project detection, secret files, rm, force-push, :main deletes),
 # tools/claude-agent.py (model/tools conversion), install.sh (install, links, conflicts,
 # --remove) and each skill's scripts/validate_skill.py.
 # Works only in mktemp directories and on a copy of the repo: your ~/.claude is never touched.
-# Exit 0 = all passed. Requires bash, jq, python3, rsync.
+# Exit 0 = all passed. Requires bash, git, jq, python3, rsync.
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$REPO/skills/dotnet-master/scripts/guard.sh"
-for c in jq python3 rsync; do
+for c in git jq python3 rsync; do
   command -v "$c" >/dev/null || { echo "error: $c not found" >&2; exit 2; }
 done
 
@@ -35,6 +35,8 @@ decision() { # <cwd> <tool> <input-key> <value> -> deny | ask | allow
   printf '%s' "${d:-allow}"
 }
 NET="$W/net"; PLAIN="$W/plain"; mkdir -p "$NET" "$PLAIN"; touch "$NET/App.slnx"
+# Your own ~/.gitconfig (push.default, ...) must not change what the guard sees.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 g()  { want="$1"; got="$(decision "$2" "$3" "$4" "$5")"; t "$want: $3 $5 (got $got)" '[ "$got" = "$want" ]'; }
 gb() { g "$1" "$NET" Bash command "$2"; }
 
@@ -53,8 +55,16 @@ for c in 'rm -rf /' 'rm -rf ~' 'rm -rf *' 'rm -rf ./*' 'rm --recursive --force $
          'rm -r -f /*' 'rm -rf "$HOME"' 'rm -rf ${HOME}/*' 'rm -rf ..' 'cd x && rm -rf /' \
          'sudo rm -rf /usr/' 'rm -rf bin -- /' '/bin/rm -Rf /etc' 'find . | xargs rm -rf /' \
          '\rm -rf /' '"rm" -rf /' "'rm' -rf ~"; do gb deny "$c"; done
-for c in 'rm -rf bin/' 'rm -rf ./obj/' 'rm -rf ./tmp/' 'rm -rf bin obj' 'rm -r /' 'rm -f /' \
-         'rm -rf /tmp/build' 'echo rm -rf; ls /' 'rm -rf src/*' 'dotnet clean'; do gb allow "$c"; done
+for c in 'rm -rf bin/' 'rm -rf ./obj/' 'rm -rf ./tmp/' 'rm -rf bin obj' 'rm -f /' \
+         'rm -rf /tmp/build' 'echo rm -rf; ls /' 'rm -rf src/*' 'dotnet clean' 'rm -r bin/'; do gb allow "$c"; done
+# Recursive without -f: no TTY means no prompt, and BSD rm has no --preserve-root.
+for c in 'rm -r /' 'rm -R ~' 'rm --recursive $HOME' 'rm -r *'; do gb deny "$c"; done
+# rm counts only where it runs as a command, including behind wrappers and find -exec.
+for c in 'sudo -u root rm -r /' 'sudo -n rm -rf /' 'env FOO=1 rm -r /' 'FOO=1 rm -r ~' 'nice -n 5 rm -rf ~' \
+         'time rm -r /' '(rm -rf /)' '( rm -r / )' 'if true; then rm -r /; fi' "bash -c 'rm -rf /'" \
+         'find . -exec rm -rf / \;' 'xargs -I {} rm -r /' 'exec -a x rm -r ~' 'eval rm -rf /'; do gb deny "$c"; done
+for c in 'git rm -r *' 'git rm -r --cached *' 'git rm -rf /' 'echo rm -r ~' 'printf "%s" rm -rf /' \
+         'grep -r rm /' 'find . -name rm -r /'; do gb allow "$c"; done
 
 # Force-push to main/master: flag before or after the refspec, or a + refspec.
 for c in 'git push --force origin main' 'git push origin main --force' 'git push origin main -f' \
@@ -66,6 +76,72 @@ done
 for c in 'git push origin feature/login' 'git push origin main' 'git push --force origin feature/x' \
          'git push -u origin main' 'git commit -m "push main -f"' 'git push origin +feature/main-ui' \
          'git push --follow-tags origin main'; do gb allow "$c"; done
+
+# Deleting main/master with an empty-source refspec.
+for c in 'git push origin :main' 'git push origin :refs/heads/master' 'git push origin +:main' \
+         'git push origin ":main"' 'git push origin feature/x :master'; do gb deny "$c"; done
+for c in 'git push origin :feature/x' 'git push origin :main-ui'; do gb allow "$c"; done
+
+# Bare force-push (no refspec, or HEAD) depends on the checked-out branch.
+gitrepo() { mkdir -p "$1"; touch "$1/App.slnx"; git -C "$1" init -q; git -C "$1" symbolic-ref HEAD "refs/heads/$2"; }
+ONMAIN="$W/on-main"; ONFEAT="$W/on-feature"; gitrepo "$ONMAIN" main; gitrepo "$ONFEAT" feature/x
+for c in 'git push -f' 'git push --force' 'git push -f origin' 'git push --force-with-lease origin' \
+         'git push -f origin HEAD' 'git push origin +HEAD' 'git push -o ci.skip -f origin' \
+         'git -c push.default=current push -f'; do g deny "$ONMAIN" Bash command "$c"; done
+for c in 'git push' 'git push origin' 'git push -f origin feature/x' 'git push -u origin HEAD'; do
+  g allow "$ONMAIN" Bash command "$c"
+done
+for c in 'git push -f' 'git push -f origin HEAD' 'git push origin +HEAD'; do g allow "$ONFEAT" Bash command "$c"; done
+gb deny  "git -C $ONMAIN push -f"
+gb allow "git -C $ONFEAT push -f"
+gb allow 'git push -f'   # not a git repo: fail open
+
+# Deleting main/master with --delete / -d.
+for c in 'git push origin --delete main' 'git push --delete origin master' 'git push -d origin main' \
+         'git push origin --delete refs/heads/main' 'git push origin -d feature/x main'; do gb deny "$c"; done
+for c in 'git push origin --delete feature/x' 'git push -d origin main-ui'; do gb allow "$c"; done
+
+# --all/--branches force every branch with -f; --mirror forces on its own.
+for c in 'git push -f --all' 'git push --force origin --all' 'git push --all -f origin' \
+         'git push --branches -f' 'git push --mirror' 'git push --mirror origin'; do gb deny "$c"; done
+for c in 'git push --all' 'git push --all origin' 'git push --tags -f origin'; do gb allow "$c"; done
+
+# cd/pushd before the push: the branch is read where the push runs, not in the hook's cwd.
+MONO="$W/mono"; mkdir -p "$MONO"; touch "$MONO/App.slnx"; gitrepo "$MONO/api" main
+for c in "cd $ONMAIN && git push -f" "cd $ONMAIN; git push --force origin" "(cd $ONMAIN && git push -f)" \
+         "pushd $ONMAIN && git push -f" "cd -P $ONMAIN && git push -f origin HEAD" \
+         "cd $ONFEAT && cd $ONMAIN && git push -f"; do gb deny "$c"; done
+g deny  "$MONO" Bash command 'cd api && git push -f'
+g deny  "$MONO" Bash command 'cd "api" || exit 1; git push -f'
+g deny  "$MONO" Bash command 'git -C api push -f'
+g allow "$MONO" Bash command 'cd api && cd .. && git push -f'
+g allow "$MONO" Bash command 'cd api && git push origin main'
+g allow "$ONMAIN" Bash command "cd $ONFEAT && git push -f"
+g allow "$ONMAIN" Bash command 'cd - && git push -f'   # unknown dir: fail open
+HOME="$PLAIN" g allow "$ONMAIN" Bash command 'cd && git push -f'   # cd alone goes to $HOME
+HOME="$ONMAIN" g deny "$NET" Bash command 'cd ~ && git push -f'
+
+# Wildcard refspecs whose destination can match main/master, forced by + or a flag.
+for c in "git push origin '+refs/heads/*:refs/heads/*'" 'git push origin +refs/heads/*:refs/heads/*' \
+         "git push -f origin 'refs/heads/*:refs/heads/*'" "git push origin '+refs/heads/*'" \
+         "git push origin '+refs/*:refs/*'" "git push origin '+refs/heads/m*:refs/heads/m*'" \
+         "git push --force origin 'refs/heads/*:refs/heads/ma*'"; do gb deny "$c"; done
+for c in "git push origin 'refs/heads/*:refs/heads/*'" "git push origin '+refs/tags/*:refs/tags/*'" \
+         "git push origin '+refs/heads/feature/*:refs/heads/feature/*'" "git push -f origin 'refs/heads/*:refs/heads/x/*'"; do
+  gb allow "$c"
+done
+
+# push.default=upstream (or tracking): a bare push sends the branch to its upstream.
+ONUP="$W/on-up"; gitrepo "$ONUP" feat; git -C "$ONUP" config branch.feat.merge refs/heads/main
+up() { g "$1" "$ONUP" Bash command "$2"; }
+up allow 'git push -f'                                    # push.default unset (simple): same name
+up deny  'git -c push.default=upstream push -f'
+up deny  'git -c Push.Default=tracking push --force origin'
+git -C "$ONUP" config push.default upstream
+for c in 'git push -f' 'git push --force origin' 'git push --force-with-lease' "cd $ONUP && git push -f"; do up deny "$c"; done
+for c in 'git push' 'git push -f origin HEAD' 'git push -f origin feat' 'git -c push.default=current push -f'; do up allow "$c"; done
+git -C "$ONUP" config branch.feat.merge refs/heads/feature/y
+up allow 'git push -f'
 
 # Unchanged rules: destructive SQL, remote EF migrations.
 gb deny 'psql -c "DROP TABLE users"'

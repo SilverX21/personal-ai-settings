@@ -203,12 +203,12 @@ Upstream skills: [`upstream.md`](upstream.md), installed with `npx skills` or `/
 ```
 
 Expected: `pass=N fail=0` and exit code 0 (about 10–15 s). Each failure prints a `FAIL` line.
-It needs `bash`, `jq`, `python3` and `rsync`, and it works only in temporary folders and on a
-copy of the repo, so your `~/.claude` is never touched.
+It needs `bash`, `git`, `jq`, `python3` and `rsync`, and it works only in temporary folders and on a
+copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is ignored during the run.
 
 | Part | What it checks |
 | --- | --- |
-| `dotnet-master` `guard.sh` | .NET project detection (`.sln`, `.slnx`, project files, `Directory.Build.props`, `global.json`), secret files vs `.env.example`, `rm -rf` on root-ish paths vs `bin/`, force-push to `main`/`master` |
+| `dotnet-master` `guard.sh` | .NET project detection (`.sln`, `.slnx`, project files, `Directory.Build.props`, `global.json`), secret files vs `.env.example`, recursive `rm` (with or without `-f`) on root-ish paths vs `bin/`, force-push to `main`/`master` (flag, `+` refspec, wildcard refspec, bare `git push -f` while on it or tracking it with `push.default=upstream`, also after `cd`), `-f --all` / `--mirror`, `:main` / `--delete main` |
 | `tools/claude-agent.py` | model and tools conversion, Windows line endings, `tools:` never dropped |
 | `install.sh` | `requires:` resolution (with comments and quotes), links into `.build/agents`, conflicts stop everything, `--remove` (relative links, real files, dependents warning), mtime hint on symlinked sources |
 | `skills/*/scripts/validate_skill.py` | each skill's own structure check |
