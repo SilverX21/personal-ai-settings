@@ -1,7 +1,7 @@
 ---
 name: plan-explorer
 description: Gathers narrow, targeted repository context for a planning session and writes a shared context brief. Use before any planning subagents fan out.
-model: claude-haiku-5-5
+model: ["Claude Haiku 5.5 (anthropic)", "Claude Haiku 5.5 (copilot)", "GPT-6 Luna (copilot)", "GPT-6 Luna (openai)", "Gemini 4 Hydrogen (copilot)", "Gemini 4 Hydrogen (gemini)"]
 tools:
   - Read
   - Grep

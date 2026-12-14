@@ -164,6 +164,53 @@ forced_ref_hits_protected() {
   esac
 }
 
+lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# Record one `git -c key=value` that changes where a push goes, as a line "kind|name|value" in
+# PUSH_CONFIG. Section and variable names are case-insensitive in git config; the remote and
+# branch names are not. push.default has its own variable.
+#   remote.<name>.push -> push | branch.<b>.pushRemote -> pushremote
+#   branch.<b>.remote -> remote | remote.pushDefault -> pushdefault
+note_push_config() {
+  local key val head tail name="" kind
+  [[ "$1" == *=* ]] || return 0
+  key="${1%%=*}" val="${1#*=}"
+  head="$(lc "${key%%.*}")" tail="$(lc "${key##*.}")"
+  if [[ "$key" == *.*.* ]]; then
+    name="${key#*.}" name="${name%.*}"
+    case "$head.$tail" in
+      remote.push) kind=push ;;
+      branch.pushremote) kind=pushremote ;;
+      branch.remote) kind=remote ;;
+      *) return 0 ;;
+    esac
+  else
+    case "$head.$tail" in
+      push.default) PUSH_DEFAULT="$val"; return 0 ;;
+      remote.pushdefault) kind=pushdefault ;;
+      *) return 0 ;;
+    esac
+  fi
+  PUSH_CONFIG="${PUSH_CONFIG}${kind}|${name}|${val}"$'\n'
+}
+
+# The `git -c` values recorded for <kind> and <name>, one per line.
+push_config() {
+  local k n v
+  while IFS='|' read -r k n v; do
+    [ "$k" = "$1" ] && [ "$n" = "$2" ] && printf '%s\n' "$v"
+  done <<< "$PUSH_CONFIG"
+}
+
+# A single-valued push setting: the last `git -c` value wins over the repo config.
+# <dir> <kind> <name> <git config key>
+push_setting() {
+  local v
+  v="$(push_config "$2" "$3" | tail -n 1)"
+  [ -n "$v" ] || v="$(git -C "$1" config --get "$4" 2>/dev/null)"
+  printf '%s' "$v"
+}
+
 # True if the push parsed into PUSH_* has no refspec and updates a protected branch by force.
 # git picks the refspecs like this:
 #   1. remote.<remote>.push, if set: each entry forced by + or by PUSH_FORCE is checked, and
@@ -172,18 +219,22 @@ forced_ref_hits_protected() {
 #      PUSH_FORCE: a protected branch checked out; matching (every shared branch, protected
 #      ones included); upstream/tracking with branch.<b>.merge set to one.
 # PUSH_REMOTE is the remote named in the command, if any; else the one git would use.
+# `git -c` settings (PUSH_CONFIG) count like repo config: remote.<name>.push adds to the
+# entries of the repo (git keeps every value), the single-valued ones override it.
 bare_push_hits_protected() {
-  local dir remote="$PUSH_REMOTE" push_default="$PUSH_DEFAULT" branch spec specs upstream_ref
+  local dir remote="$PUSH_REMOTE" push_default="$PUSH_DEFAULT" branch spec specs cfg_specs upstream_ref
   dir="$(abs_dir "$PUSH_DIR")" || return 1
   git -C "$dir" rev-parse -q --git-dir >/dev/null 2>&1 || return 1
   branch="$(current_branch "$dir")"    # empty when detached: matching and remote.*.push still apply
   if [ -z "$remote" ]; then
-    [ -n "$branch" ] && remote="$(git -C "$dir" config --get "branch.$branch.pushRemote" 2>/dev/null)"
-    [ -n "$remote" ] || remote="$(git -C "$dir" config --get remote.pushDefault 2>/dev/null)"
-    [ -n "$remote" ] || { [ -n "$branch" ] && remote="$(git -C "$dir" config --get "branch.$branch.remote" 2>/dev/null)"; }
+    [ -n "$branch" ] && remote="$(push_setting "$dir" pushremote "$branch" "branch.$branch.pushRemote")"
+    [ -n "$remote" ] || remote="$(push_setting "$dir" pushdefault "" remote.pushDefault)"
+    [ -n "$remote" ] || { [ -n "$branch" ] && remote="$(push_setting "$dir" remote "$branch" "branch.$branch.remote")"; }
     remote="${remote:-origin}"
   fi
   specs="$(git -C "$dir" config --get-all "remote.$remote.push" 2>/dev/null)"
+  cfg_specs="$(push_config push "$remote")"
+  [ -z "$cfg_specs" ] || specs="${specs:+$specs$'\n'}$cfg_specs"
   if [ -n "$specs" ]; then
     while IFS= read -r spec; do
       $PUSH_PRUNE && [[ "$spec" == *'*'* ]] && is_protected_ref "$spec" && return 0
@@ -222,32 +273,32 @@ join_dir() {
 
 # Parsed state of one `git push` segment, set by parse_push_segment. Flags are the words
 # true/false, so `$PUSH_FORCE && $PUSH_PROTECTED` reads as it means.
-PUSH_SEEN=false PUSH_HIT=false PUSH_DIR="" PUSH_DEFAULT="" PUSH_REMOTE="" PUSH_NPOS=0
+PUSH_SEEN=false PUSH_HIT=false PUSH_DIR="" PUSH_DEFAULT="" PUSH_CONFIG="" PUSH_REMOTE="" PUSH_NPOS=0
 PUSH_FORCE=false PUSH_DELETE=false PUSH_ALL=false PUSH_TAGS=false PUSH_PRUNE=false
 PUSH_PROTECTED=false PUSH_WILDCARD=false PUSH_HEAD=false
 
 # Parse one segment into PUSH_*, run with working dir <wd>; the other args are its tokens.
 #   PUSH_SEEN: it is a `git push`; PUSH_HIT: a single refspec already proves a hit (a +
-#   refspec, an empty-source one like :main, or --mirror). `git -C <dir>` moves PUSH_DIR.
+#   refspec, an empty-source one like :main, or --mirror). `git -C <dir>` moves PUSH_DIR and
+#   `git -c <key>=<value>` fills PUSH_DEFAULT and PUSH_CONFIG (see note_push_config).
 #   PUSH_PROTECTED/PUSH_WILDCARD/PUSH_HEAD: a refspec names a protected branch, a wildcard
 #   that can match one, or HEAD/@. PUSH_NPOS counts positionals (remote + refspecs).
 parse_push_segment() {
   local wd="$1" tok arg flags flag stage=0 skip=0
   shift
-  PUSH_SEEN=false PUSH_HIT=false PUSH_DIR="$wd" PUSH_DEFAULT="" PUSH_REMOTE="" PUSH_NPOS=0
+  PUSH_SEEN=false PUSH_HIT=false PUSH_DIR="$wd" PUSH_DEFAULT="" PUSH_CONFIG="" PUSH_REMOTE="" PUSH_NPOS=0
   PUSH_FORCE=false PUSH_DELETE=false PUSH_ALL=false PUSH_TAGS=false PUSH_PRUNE=false
   PUSH_PROTECTED=false PUSH_WILDCARD=false PUSH_HEAD=false
   for tok in "$@"; do
     tok="${tok#(}"; tok="${tok%)}"
     [ -n "$tok" ] || continue                   # a lone ( or ), not a remote or refspec
     case "$stage" in
-      0) [ "$tok" = git ] && stage=1 PUSH_DIR="$wd" PUSH_DEFAULT=""; continue ;;
+      0) [ "$tok" = git ] && stage=1 PUSH_DIR="$wd" PUSH_DEFAULT="" PUSH_CONFIG=""; continue ;;
       1)  # global options between git and push: -C <dir>, -c <k=v>, --no-pager, ...
         if [ "$skip" -eq 2 ]; then skip=0 PUSH_DIR="$(join_dir "$PUSH_DIR" "$tok")"
         elif [ "$skip" -eq 1 ]; then
-          skip=0 arg="$(unquote "$tok")"
-          # config keys are case-insensitive: -c Push.Default=upstream counts too.
-          [[ "$(printf '%s' "${arg%%=*}" | tr '[:upper:]' '[:lower:]')" == push.default ]] && PUSH_DEFAULT="${arg#*=}"
+          skip=0
+          note_push_config "$(unquote "$tok")"
         elif [ "$tok" = push ]; then stage=2
         elif [ "$tok" = -C ]; then skip=2
         elif [ "$tok" = -c ]; then skip=1
@@ -321,12 +372,38 @@ push_segment_hits_protected() {
   fi
 }
 
+# The ( and ) of one segment that are not quoted or escaped, in order, set in PARENS. Text in
+# quotes is not shell syntax, so a quoted paren must not open or close a group. segments() cuts
+# at ; | & even inside quotes, so the quote state in PAREN_QUOTE carries over to the next
+# segment: the caller sets it to "" before the first one.
+unquoted_parens() {
+  local text="$1" i=0 c
+  PARENS=""
+  while [ "$i" -lt "${#text}" ]; do
+    c="${text:$i:1}"
+    if [ "$PAREN_QUOTE" = "'" ]; then          # no escapes inside single quotes
+      [ "$c" = "'" ] && PAREN_QUOTE=""
+    elif [ "$c" = '\' ]; then
+      i=$((i + 1))                              # skip the escaped character
+    elif [ -n "$PAREN_QUOTE" ]; then
+      [ "$c" = "$PAREN_QUOTE" ] && PAREN_QUOTE=""
+    else
+      case "$c" in
+        "'"|'"') PAREN_QUOTE="$c" ;;
+        '('|')') PARENS="$PARENS$c" ;;
+      esac
+    fi
+    i=$((i + 1))
+  done
+}
+
 # True if any `git push` segment of <command> force-pushes or deletes a protected branch.
 # Walks the segments and tracks the dir each one runs in: the hook's cwd, moved by any earlier
 # `cd`/`pushd` (also as `( cd` or `{ cd`). push_segment_hits_protected judges each push.
 has_protected_push() {
-  local seg tok u wd=. i ns=0 closes=0
+  local seg tok u wd=. i ns=0 closes=0 parens
   local -a toks saved
+  PAREN_QUOTE=""
   while IFS= read -r seg; do
     # A ( … ) subshell's cd ends at its ): restore the dir saved when it opened. { … } runs in
     # the current shell, so its cd carries on. Closes apply after the segment that holds them.
@@ -334,9 +411,13 @@ has_protected_push() {
     closes=0
     read -ra toks <<< "$seg"
     [ ${#toks[@]} -gt 0 ] || continue
-    for tok in "${toks[@]}"; do
-      [[ "$tok" == '('* ]] && { saved[$ns]="$wd"; ns=$((ns + 1)); }
-      [[ "$tok" == *')' ]] && closes=$((closes + 1))
+    # Every unquoted ( and ) counts, so $(…) opens and closes its own level and cannot end the
+    # ( … ) group around it early, and a quoted paren cannot end or open one at all.
+    unquoted_parens "$seg"
+    parens="$PARENS"
+    while [ -n "$parens" ]; do
+      if [ "${parens:0:1}" = '(' ]; then saved[$ns]="$wd"; ns=$((ns + 1)); else closes=$((closes + 1)); fi
+      parens="${parens:1}"
     done
     # A lone ( or { opens a group; the command is the next word.
     i=0

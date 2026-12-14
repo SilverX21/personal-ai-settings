@@ -1,7 +1,7 @@
 ---
 name: plan-tests
 description: Plans test coverage for a change — behaviors to cover, test files, edge cases, and exactly which suites to run. Use during planning, after the context brief exists.
-model: claude-sonnet-5-5
+model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)", "Gemini 4 Neon (copilot)", "Gemini 4 Neon (gemini)"]
 disallowedTools: Write, Edit, NotebookEdit, Bash
 requires: plan-explorer
 works-with: plan-master

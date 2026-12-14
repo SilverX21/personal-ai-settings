@@ -5,7 +5,7 @@ description: >
   logic for this project. Use when implementing screens, TanStack Query
   hooks, Zustand slices, SignalR subscriptions, or any apps/web or libs/* slice.
 tools: [vscode, execute, read, agent, edit, search, web, todo]
-model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)"]
+model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)", "Gemini 4 Neon (copilot)", "Gemini 4 Neon (gemini)"]
 ---
 
 # Frontend Developer

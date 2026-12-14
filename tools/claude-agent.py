@@ -2,7 +2,7 @@
 """Generate Claude Code versions of the agents in agents/.
 
 agents/*.md is the source and keeps Copilot-style front matter:
-  model: ["Claude Sonnet 5.5 (anthropic)", "GPT-6.2 Sol (copilot)", ...] fallback list
+  model: ["Claude Sonnet 5.5 (anthropic)", "GPT-6.2 Sol (copilot)", "Gemini 4 Neon (copilot)", ...]
   tools: [vscode, execute, read, edit, search, web, todo, agent]         VS Code tool sets
 Claude Code wants one model string and Claude tool names, so this rewrites those
 lines (and drops Copilot-only keys). Everything else, body included, is copied as is.

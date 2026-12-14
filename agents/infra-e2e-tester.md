@@ -6,7 +6,7 @@ description: >
   Use for infrastructure changes, CI/CD pipeline work, deployment config, E2E
   user-flow tests, or load and stress tests. Validates and plans; never deploys.
 tools: [vscode, execute, read, agent, edit, search, web, todo]
-model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)"]
+model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)", "Gemini 4 Neon (copilot)", "Gemini 4 Neon (gemini)"]
 ---
 
 # Infrastructure and E2E / Load Tester

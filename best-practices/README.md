@@ -10,7 +10,7 @@ Stack-specific standards live in a skill (`../skills/`), not here.
 | [workflow.md](./workflow.md) | Plan (code + tests + docs), affected-suite tests, docs in the same change | Start of any coding task |
 | [code-review.md](./code-review.md) | Review process, findings table, severity scale | Reviewing code |
 | [collaboration.md](./collaboration.md) | Handoff format, scope boundaries, commit conventions | Handoff, scope decisions |
-| [model-policy.md](./model-policy.md) | Which Claude model to use and how to name it | Choosing a model |
+| [model-policy.md](./model-policy.md) | Cross-provider model tiers (Claude, GPT, Gemini) and agent assignments | Choosing a model |
 | [graphify.md](./graphify.md) | Knowledge-graph navigation. Only when `graphify-out/` exists | Opt-in per project |
 
 One concern per file, small enough to link from anywhere.

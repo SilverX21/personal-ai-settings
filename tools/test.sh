@@ -216,6 +216,56 @@ for c in 'rm -ri /' 'yes | rm -ri /' 'rm -rif /' 'rm -rI ~' 'rm --interactive -r
 # ...but on a safe relative target it is allowed, like any other rm there.
 gb allow 'rm -ri bin'
 
+# `git -c` can set what a push sends, where it goes and which remote it uses, like repo config.
+# remote.<name>.push adds to the repo's entries; git keeps every value.
+for c in 'git -c remote.origin.push=+refs/heads/main:refs/heads/main push' \
+         'git -c remote.origin.push=refs/heads/main:refs/heads/main push -f' \
+         'git -c Remote.origin.Push=refs/heads/main:refs/heads/main push --force' \
+         "git -c 'remote.origin.push=refs/heads/*:refs/heads/*' push --prune" \
+         'git -c remote.other.push=+refs/heads/main:refs/heads/main push other'; do g deny "$ONFEAT" Bash command "$c"; done
+for c in 'git -c remote.origin.push=refs/heads/main:refs/heads/main push' \
+         'git -c remote.origin.push=refs/heads/feat:refs/heads/feat push -f' \
+         'git -c remote.other.push=+refs/heads/main:refs/heads/main push' \
+         'git -c remote.Origin.push=+refs/heads/main:refs/heads/main push' \
+         'git -c remote.origin.push push -f'; do g allow "$ONFEAT" Bash command "$c"; done
+g deny "$ONRPM" Bash command 'git -c remote.origin.push=refs/heads/main:refs/heads/main push -f'   # repo has feat only
+# branch.<b>.pushRemote, branch.<b>.remote and remote.pushDefault pick the remote of a bare push.
+ONCFG="$W/on-cfg"; gitrepo "$ONCFG" feat; git -C "$ONCFG" config remote.other.push '+refs/heads/main:refs/heads/main'
+cf() { g "$1" "$ONCFG" Bash command "$2"; }
+cf allow 'git push'                                       # origin has no push entry
+for c in 'git -c branch.feat.pushRemote=other push' 'git -c Branch.feat.PushRemote=other push' \
+         'git -c branch.feat.remote=other push' 'git -c remote.pushDefault=other push' \
+         'git -c remote.pushdefault=other push' "cd $ONCFG && git -c remote.pushDefault=other push"; do cf deny "$c"; done
+for c in 'git -c branch.main.pushRemote=other push' 'git -c remote.pushDefault=other push origin' \
+         'git -c branch.feat.pushRemote=origin -c remote.pushDefault=other push'; do cf allow "$c"; done
+git -C "$ONCFG" config remote.pushDefault other
+cf deny  'git push'
+cf allow 'git -c remote.pushDefault=origin push'          # -c wins over the repo config
+cf allow 'git -c branch.feat.pushRemote=origin push'
+
+# A $(…) inside ( … ) opens and closes its own level, so it cannot end the group early.
+for c in "( cd $ONMAIN && echo \$(pwd) && git push -f )" "( cd $ONMAIN && echo \$(git rev-parse HEAD) && git push -f )" \
+         "( cd $ONMAIN && echo \"\$(pwd)\" && git push -f )" "echo \$(pwd) && cd $ONMAIN && git push -f"; do
+  g deny "$ONFEAT" Bash command "$c"
+done
+g allow "$ONMAIN" Bash command "( cd $ONFEAT && echo \$(pwd) && git push -f )"
+g deny  "$ONMAIN" Bash command "( cd $ONFEAT && echo \$(pwd) ) && git push -f"   # the ) of the group still ends it
+
+# Parens in quotes or escaped are text: they neither end nor open a group.
+for c in "( cd $ONMAIN && echo \")\" && git push -f )" "( cd $ONMAIN && echo \"x )\" && git push -f )" \
+         "( cd $ONMAIN && echo ')' && git push -f )" "( cd $ONMAIN && echo \\) && git push -f )" \
+         "( cd $ONMAIN && echo \"x; )\" && git push -f )" "( cd $ONMAIN && echo \"(\" && git push -f )"; do
+  g deny "$ONFEAT" Bash command "$c"                       # quoted ) must not restore the dir early
+done
+for c in "( cd $ONFEAT && echo \"(\" ) && git push -f" "( cd $ONFEAT && echo ')' ) && git push -f" \
+         "( cd $ONFEAT && echo \"x; (\" ) && git push -f" "( cd $ONFEAT && echo \")\" ) && git push -f"; do
+  g deny "$ONMAIN" Bash command "$c"                       # the real ) ends the group; the push runs in main
+done
+for c in "( cd $ONFEAT && echo \")\" && git push -f )" "( cd $ONFEAT && echo \"(\" && git push -f )" \
+         "( cd $ONFEAT && echo 'a ) b' && git push -f )"; do
+  g allow "$ONMAIN" Bash command "$c"                      # push runs in feat, whatever the quotes hold
+done
+
 # PROTECTED_BRANCHES is the one list of protected names; the deny message names them.
 sed "s/^PROTECTED_BRANCHES=.*/PROTECTED_BRANCHES='main master release'/" "$GUARD" > "$W/guard-release.sh"
 chmod +x "$W/guard-release.sh"
@@ -249,7 +299,7 @@ gb ask  'dotnet ef database update --connection "Host=x.rds.amazonaws.com"'
 section "claude-agent.py"
 C="$W/conv"; mkdir -p "$C/in" "$C/out"
 agent() { printf -- '---\nname: %s\nmodel: %s\ntools: %s\n---\nbody\n' "$2" "$3" "$4" > "$C/in/$1.md"; }
-agent copilot  a '["Claude Sonnet 5.5 (anthropic)", "GPT-6.2 Sol (copilot)"]' '[vscode, execute, read, search]'
+agent copilot  a '["Claude Sonnet 5.5 (anthropic)", "GPT-6.2 Sol (copilot)", "Gemini 4 Neon (copilot)", "Gemini 4 Neon (gemini)"]' '[vscode, execute, read, search]'
 agent empty    b 'claude-sonnet-5-5' '[]'
 agent unmapped c '["Claude Sonnet 5.5 (anthropic)"]' '[vscode, github/foo]'
 agent claude   d 'claude-sonnet-5-5' 'Read, mcp__srv__do'
@@ -278,7 +328,7 @@ t "skill install pulls in its requires"   '[ -L "$CLAUDE_CONFIG_DIR/skills/plan-
 ./install.sh backend-developer >/dev/null 2>&1
 t "Copilot agent links to .build copy"    '[ "$(readlink "$A/backend-developer.md")" = "$R/.build/agents/backend-developer.md" ]'
 
-rm "$A/plan-code.md"; ln -s "../../repo/agents/plan-code.md" "$A/plan-code.md"
+rm "$A/plan-code.md"; ln -s "../../repo/.build/agents/plan-code.md" "$A/plan-code.md"
 t "relative link counts as linked"        './install.sh | grep -Eq "^plan-code .* linked$"'
 t "--remove removes a relative link"      './install.sh --remove plan-code 2>&1 | grep -q "^removed" && ! [ -L "$A/plan-code.md" ]'
 t "--remove warns about dependents"       './install.sh --remove plan-explorer 2>&1 | grep -q "zz-test is still installed and requires plan-explorer"'

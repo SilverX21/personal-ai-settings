@@ -6,7 +6,7 @@ description: >
   EF Core, and testability. Use for architectural reviews, security audits, and
   generating a compact handoff for the backend-developer agent.
 tools: [search, read, grep, glob]
-model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)"]
+model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.2 Astra (copilot)", "GPT-6.2 Astra (openai)", "Gemini 4 Carbon (copilot)", "Gemini 4 Carbon (gemini)"]
 ---
 
 # Role

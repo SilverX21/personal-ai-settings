@@ -6,7 +6,7 @@ description: >
   pagination, idempotency, and security. Produces OpenAPI 3.1 specs aligned
   with the platform's ASP.NET Core 10 Minimal API backend.
 tools: [vscode, execute, read, agent, edit, search, web, todo]
-model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)"]
+model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.2 Astra (copilot)", "GPT-6.2 Astra (openai)", "Gemini 4 Carbon (copilot)", "Gemini 4 Carbon (gemini)"]
 ---
 
 # Role

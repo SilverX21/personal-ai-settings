@@ -1,7 +1,7 @@
 ---
 name: plan-docs
 description: Plans documentation updates for a change — which docs move, what decisions get recorded, and where. Use during planning, after the context brief exists.
-model: claude-sonnet-5-5
+model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)", "Gemini 4 Neon (copilot)", "Gemini 4 Neon (gemini)"]
 tools:
   - Read
   - Grep
