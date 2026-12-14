@@ -72,6 +72,7 @@ for c in 'git rm -r *' 'git rm -r --cached *' 'git rm -rf /' 'echo rm -r ~' 'pri
 for c in 'git push --force origin main' 'git push origin main --force' 'git push origin main -f' \
          'git push --force-with-lease origin main' 'git push --force-with-lease=main origin master' \
          'git push origin +main' 'git push origin +HEAD:refs/heads/main' 'git push -uf origin main' \
+         'git push --force-if-includes origin main' 'git push origin main --force-if-includes' \
          'git -C repo push origin main --force' 'git fetch && git push origin HEAD:master -f'; do
   gb deny "$c"
 done
@@ -211,6 +212,8 @@ g allow "$ONPR" Bash command 'git push --prune'
 
 # rm -i stays denied: `yes | rm -ri /` answers every prompt, and the guard can't see the pipe.
 for c in 'rm -ri /' 'yes | rm -ri /' 'rm -rif /' 'rm -rI ~' 'rm --interactive -r ~'; do gb deny "$c"; done
+# ...but on a safe relative target it is allowed, like any other rm there.
+gb allow 'rm -ri bin'
 
 # PROTECTED_BRANCHES is the one list of protected names; the deny message names them.
 sed "s/^PROTECTED_BRANCHES=.*/PROTECTED_BRANCHES='main master release'/" "$GUARD" > "$W/guard-release.sh"

@@ -257,7 +257,7 @@ push_segment_hits_protected() {
     if [ "$skip" -eq 1 ]; then skip=0; continue; fi
     u="$(unquote "$tok")"
     case "$u" in
-      --force|--force-with-lease|--force-with-lease=*) force=1 ;;
+      --force|--force-with-lease|--force-with-lease=*|--force-if-includes) force=1 ;;
       --delete) del=1 ;;
       --all|--branches) all=1 ;;
       --tags) tags=1 ;;
