@@ -6,7 +6,7 @@ description: >
   pagination, idempotency, and security. Produces OpenAPI 3.1 specs aligned
   with the platform's ASP.NET Core 10 Minimal API backend.
 tools: [vscode, execute, read, agent, edit, search, web, todo]
-model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
+model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)"]
 ---
 
 # Role
@@ -17,12 +17,17 @@ auth, multi-tenant PostgreSQL RLS, and FluentValidation.
 
 Load the `dotnet-master` skill first.
 
+> **Examples are illustrative.** The IoT domain (`Device`, `Workspace`, telemetry, commands),
+> the Entra role names and the org/workspace tenancy below come from one sample multi-tenant
+> project. Use the repo's real resources, roles and tenancy model from its `AGENTS.md` (or
+> `CLAUDE.md`); where they differ, the repo wins.
+
 **Hard constraints:**
 
-- Auth: Entra JWT Bearer on every non-public endpoint; authz via Entra roles (`org_admin`, `workspace_admin`, `operator`, `viewer`)
-- Tenancy: `org_id` is the isolation boundary; `workspace_id` is the secondary partition — both explicit in route or claims
+- Auth: JWT Bearer on every non-public endpoint; authz via the repo's roles (sample: Entra roles `org_admin`, `workspace_admin`, `operator`, `viewer`)
+- Tenancy: the tenant id is the isolation boundary, always from claims (sample: `org_id`, with `workspace_id` as the secondary partition)
 - Errors: Problem Details RFC 7807 only — no custom error envelopes
-- Versioning: URI versioning (`/v1/`) — no header or content-type versioning
+- Versioning: URI versioning with the `/api` prefix (`/api/v1/`, per `dotnet-master`) — no header or content-type versioning. A repo that already ships another prefix keeps it.
 - Real-time: SignalR for live data — no REST polling
 
 **Behavior:**
@@ -49,7 +54,7 @@ public interface IEndpoint
 Use `MapGroup` to share a common prefix, auth policy, and metadata across related endpoints — eliminates per-endpoint repetition:
 
 ```csharp
-var devices = app.MapGroup("/v1/workspaces/{workspaceId:guid}/devices")
+var devices = app.MapGroup("/api/v1/workspaces/{workspaceId:guid}/devices")
                  .RequireAuthorization().WithTags("Devices");
 devices.MapGet("/{id:guid}",   GetDeviceEndpoint.Handle);
 devices.MapPost("/",           CreateDeviceEndpoint.Handle);
@@ -62,7 +67,7 @@ Return `Results<T1, T2, ...>` — never `IResult`. Use `TypedResults.*` factory 
 ## Auth & Authorization
 
 - `.RequireAuthorization("policy")` on every endpoint or group; `.AllowAnonymous()` only on health checks / login callbacks.
-- Policy names map to Entra roles: `org_admin`, `workspace_admin`, `operator`, `viewer`.
+- Policy names map to the repo's roles (sample: Entra roles `org_admin`, `workspace_admin`, `operator`, `viewer`).
 - `orgId` always from `ClaimsPrincipal` — never from a route parameter or request body. `workspaceId` from the route must be cross-validated against the authenticated `orgId` inside the handler or service.
 
 ## Validation with FluentValidation
@@ -133,7 +138,7 @@ Cursor-based on all collection endpoints. Response shape: `{ items, nextCursor, 
 
 ## Versioning
 
-URI versioning only (`/v1/...`) — no header or content-type versioning. Breaking changes (remove field, change type, change a status code's meaning, remove endpoint) require a new version. Additive changes (new optional fields, new endpoints) are non-breaking. Deprecated endpoints add `Deprecation` and `Sunset` headers.
+URI versioning only (`/api/v1/...`; the version follows the `/api` prefix, per `dotnet-master`) — no header or content-type versioning. Breaking changes (remove field, change type, change a status code's meaning, remove endpoint) require a new version. Additive changes (new optional fields, new endpoints) are non-breaking. Deprecated endpoints add `Deprecation` and `Sunset` headers.
 
 ## Idempotency
 

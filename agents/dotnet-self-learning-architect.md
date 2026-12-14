@@ -36,7 +36,7 @@ tools:
     ms-python.python/installPythonPackage,
     ms-python.python/configurePythonEnvironment,
   ]
-model: ["Claude Opus 5.5 (copilot)", "Claude Opus 5.5 (anthropic)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
+model: ["Claude Sonnet 5.5 (copilot)", "Claude Sonnet 5.5 (anthropic)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)"]
 ---
 
 # Dotnet Self-Learning Architect

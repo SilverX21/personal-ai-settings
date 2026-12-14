@@ -15,7 +15,7 @@ tools:
     "github/*",
     todo,
   ]
-model: ["Claude Opus 5.5 (anthropic)", "Claude Opus 5.5 (copilot)", "GPT-6.1 Sol (copilot)", "GPT-6.1 Sol (openai)"]
+model: ["Claude Sonnet 5.5 (anthropic)", "Claude Sonnet 5.5 (copilot)", "GPT-6.2 Sol (copilot)", "GPT-6.2 Sol (openai)"]
 ---
 
 # Principal software engineer mode instructions

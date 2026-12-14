@@ -1,5 +1,5 @@
 ---
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-14
 ---
 
 # .NET / C# on Azure
@@ -37,5 +37,5 @@ Avoid unnecessary wrapper abstractions around Azure SDK clients unless they crea
 
 - ASP.NET Core APIs and web apps.
 - .NET Worker Services.
-- Azure Functions using supported .NET models.
+- Azure Functions on the isolated worker model (support for the in-process model ended on 2026-11-10; migrate any remaining in-process apps).
 - Containerized .NET applications on App Service or Azure Container Apps.

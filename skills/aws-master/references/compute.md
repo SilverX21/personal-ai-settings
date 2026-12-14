@@ -1,5 +1,5 @@
 ---
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-14
 ---
 
 # AWS compute
@@ -56,7 +56,7 @@ Docs: https://docs.aws.amazon.com/eks/
 
 Managed application platform that provisions AWS resources for supported application stacks. Useful conceptually, but service selection should consider current project requirements and AWS recommendations.
 
-Docs: https://docs.aws.amazon.com/elasticbeanstalk/
+Docs: https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html
 
 ## Selection questions
 

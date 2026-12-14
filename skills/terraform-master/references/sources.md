@@ -1,18 +1,18 @@
 ---
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-14
 ---
 
 # Authoritative sources
 
 Official HashiCorp documentation is the primary source. Provider-specific resource/argument behavior comes from the official Terraform Registry provider docs, with cloud-provider documentation used for platform semantics.
 
-At this review date, HashiCorp's Terraform documentation navigation labels **v1.16.x** as latest. Treat that as review metadata only; verify the current version again whenever “latest” or feature compatibility matters.
+At this review date, HashiCorp's Terraform documentation navigation labels **v1.17.x** as latest (1.17.0 released 2026-10-21). Treat that as review metadata only; verify the current version again whenever “latest” or feature compatibility matters.
 
 ## Terraform language and style
 
 - Language: https://developer.hashicorp.com/terraform/language
 - Style guide: https://developer.hashicorp.com/terraform/language/style
-- Blocks/reference: https://developer.hashicorp.com/terraform/language/block
+- Blocks/reference (start at the `terraform` block): https://developer.hashicorp.com/terraform/language/block/terraform
 - Expressions: https://developer.hashicorp.com/terraform/language/expressions
 - Meta-arguments: https://developer.hashicorp.com/terraform/language/meta-arguments
 

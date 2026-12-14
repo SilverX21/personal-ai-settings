@@ -1,5 +1,5 @@
 ---
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-14
 ---
 
 # AWS observability and troubleshooting
@@ -29,13 +29,15 @@ Mental shortcut:
 - CloudWatch: workload/service observability.
 - CloudTrail: who/what called AWS APIs and what happened at the account/control-plane level.
 
-Docs: https://docs.aws.amazon.com/awscloudtrail/
+Docs: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html
 
 ## Tracing
 
-AWS X-Ray and OpenTelemetry tooling can provide distributed trace context depending on the workload and current service integrations.
+AWS X-Ray stores and visualizes distributed traces. Instrument applications with OpenTelemetry (for example the AWS Distro for OpenTelemetry, ADOT) and send traces to X-Ray.
 
-Prefer current OpenTelemetry guidance for instrumenting modern applications when it fits the stack.
+The X-Ray SDKs and daemon entered maintenance mode on 2026-02-25 (security fixes only, no new features); AWS recommends migrating to OpenTelemetry. Do not start new instrumentation on the X-Ray SDKs.
+
+Docs: https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html
 
 ## AWS Health
 

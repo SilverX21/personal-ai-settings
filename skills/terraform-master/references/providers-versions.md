@@ -1,5 +1,5 @@
 ---
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-14
 ---
 
 # Terraform, providers, versions, and dependency locking

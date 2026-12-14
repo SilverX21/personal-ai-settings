@@ -1,5 +1,5 @@
 ---
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-14
 ---
 
 # Python on AWS
@@ -10,7 +10,7 @@ Use for Python applications, Boto3/Botocore, Lambda Python, and Python-specific 
 
 Boto3 is the AWS SDK for Python.
 
-Official docs: https://boto3.amazonaws.com/v1/documentation/api/latest/index.html
+Official docs: https://docs.aws.amazon.com/boto3/latest/
 
 ## Credentials
 

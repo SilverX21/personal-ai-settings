@@ -1,5 +1,5 @@
 ---
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-14
 ---
 
 # Azure networking
@@ -42,6 +42,5 @@ Do not assume opening public access proves the correct long-term fix.
 ## Official sources
 
 - Networking overview: https://learn.microsoft.com/azure/networking/networking-overview
-- Networking fundamentals: https://learn.microsoft.com/azure/networking/fundamentals/
 - Virtual Network: https://learn.microsoft.com/azure/virtual-network/virtual-networks-overview
 - Private Endpoint: https://learn.microsoft.com/azure/private-link/private-endpoint-overview

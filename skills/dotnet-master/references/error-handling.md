@@ -21,6 +21,30 @@ public async Task<ErrorOr<PlayerDto>> GetAsync(Guid id, CancellationToken cancel
 return result.Match(Results.Ok, errors => errors.ToProblem());
 ```
 
+The shared extension — one per solution, next to the endpoints. The error *type* carries the
+status, so services never attach status codes themselves:
+
+```csharp
+public static class ErrorOrHttpExtensions
+{
+    public static ProblemHttpResult ToProblem(this IReadOnlyList<Error> errors)
+    {
+        var first = errors[0];
+        var status = first.Type switch
+        {
+            ErrorType.Validation   => StatusCodes.Status422UnprocessableEntity, // domain rule; request shape → 400 ValidationProblem
+            ErrorType.NotFound     => StatusCodes.Status404NotFound,
+            ErrorType.Conflict     => StatusCodes.Status409Conflict,
+            ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+            ErrorType.Forbidden    => StatusCodes.Status403Forbidden,
+            _                      => StatusCodes.Status500InternalServerError,
+        };
+        return TypedResults.Problem(statusCode: status, title: first.Description,
+            extensions: new Dictionary<string, object?> { ["errorCode"] = first.Code });
+    }
+}
+```
+
 - **Never throw for business flow control** — no `PlayerNotFoundException`, no `DuplicateEmailException`
 - Exceptions are for the **unexpected only** — infrastructure failures and bugs
 - **One result type per solution.** The rule is consistency, not the brand.

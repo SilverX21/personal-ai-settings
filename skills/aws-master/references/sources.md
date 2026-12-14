@@ -1,5 +1,5 @@
 ---
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-14
 ---
 
 # Official AWS source index
@@ -36,7 +36,7 @@ Use official AWS documentation as the source of truth for time-sensitive or high
 - ECS: https://docs.aws.amazon.com/ecs/
 - Fargate: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html
 - EKS: https://docs.aws.amazon.com/eks/
-- Elastic Beanstalk: https://docs.aws.amazon.com/elasticbeanstalk/
+- Elastic Beanstalk: https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html
 
 ## Networking and edge
 
@@ -66,7 +66,7 @@ Use official AWS documentation as the source of truth for time-sensitive or high
 ## Observability and audit
 
 - CloudWatch: https://docs.aws.amazon.com/cloudwatch/
-- CloudTrail: https://docs.aws.amazon.com/awscloudtrail/
+- CloudTrail: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html
 - X-Ray: https://docs.aws.amazon.com/xray/
 - AWS Distro for OpenTelemetry: https://aws-otel.github.io/
 - AWS Health: https://docs.aws.amazon.com/health/
@@ -92,7 +92,7 @@ Use official AWS documentation as the source of truth for time-sensitive or high
 
 - AWS SDK for .NET: https://docs.aws.amazon.com/sdk-for-net/
 - AWS SDK for JavaScript v3: https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/welcome.html
-- Boto3 / AWS SDK for Python: https://boto3.amazonaws.com/v1/documentation/api/latest/index.html
+- Boto3 / AWS SDK for Python: https://docs.aws.amazon.com/boto3/latest/
 
 ## Freshness rules
 
