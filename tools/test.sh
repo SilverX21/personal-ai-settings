@@ -284,6 +284,10 @@ g deny  "$ONFEAT" Bash command "( cd $ONMAIN && case x in a) true;; esac; git pu
 g deny  "$ONFEAT" Bash command "( cd $ONMAIN && echo \${x:-)} && git push -f )"
 g deny  "$ONFEAT" Bash command "( cd $ONMAIN && echo \"\${x:-)}\" && git push -f )"
 g allow "$ONFEAT" Bash command "( cd $ONFEAT && case x in a) true;; esac; git push -f )"   # no protected dir seen
+# After an unsure subshell the dir is unknown, so a relative cd applies to every dir that could be current.
+gitrepo "$W/outer" main; gitrepo "$W/outer/inner" feature/y
+g deny  "$W/outer/inner" Bash command "( cd $ONFEAT && echo \$'\\'' ) && cd .. && git push -f"   # real dir: outer, on main
+g allow "$ONFEAT" Bash command "( cd $ONFEAT && echo \$'x' ) && cd .. && git push -f"   # no protected dir reachable
 g allow "$ONMAIN" Bash command "echo a#b && git push origin feature"   # # inside a word is not a comment
 
 # PROTECTED_BRANCHES is the one list of protected names; the deny message names them.

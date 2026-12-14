@@ -414,7 +414,7 @@ unquoted_parens() {
 # Walks the segments and tracks the dir each one runs in: the hook's cwd, moved by any earlier
 # `cd`/`pushd` (also as `( cd` or `{ cd`). push_segment_hits_protected judges each push.
 has_protected_push() {
-  local seg tok u wd=. i ns=0 closes=0 parens d
+  local seg tok u wd=. i ns=0 closes=0 parens d nd
   local -a toks saved seen=(.)
   PAREN_QUOTE=""
   PAREN_UNSURE=""
@@ -448,7 +448,16 @@ has_protected_push() {
         tok="$u"; break
       done
       wd="$(join_dir "$wd" "${tok:-~}")"
-      seen+=("$wd")
+      if [ -n "$PAREN_UNSURE" ]; then
+        # wd may be wrong, so a relative target must apply to every dir that could be current.
+        for d in "${seen[@]}"; do
+          nd="$(join_dir "$d" "${tok:-~}")"
+          [ -n "$nd" ] && [[ " ${seen[*]} " != *" $nd "* ]] && seen+=("$nd")
+        done
+        # Each cd can double the set; past a sane size the command is too ambiguous to trust.
+        [ "${#seen[@]}" -le 256 ] || return 0
+      fi
+      [ -n "$wd" ] && [[ " ${seen[*]} " != *" $wd "* ]] && seen+=("$wd")
       continue
     fi
     push_segment_hits_protected "$wd" "${toks[@]}" && return 0
