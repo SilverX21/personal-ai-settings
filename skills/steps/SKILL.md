@@ -1,7 +1,6 @@
 ---
 name: steps
 description: Turn any task into a numbered, step-by-step guide that is easy to follow. Use when the user types /steps, asks for step-by-step instructions, or asks how to do something they will carry out themselves.
-disable-model-invocation: true
 ---
 
 Write a step-by-step guide for the task I gave you (the text after "/steps", or my request).

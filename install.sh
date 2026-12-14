@@ -12,6 +12,7 @@
 # Agents in Copilot format (model: [list], tools: [vscode, ...]) are converted to Claude
 # Code format by tools/claude-agent.py into .build/agents/; the link points there.
 # Re-run ./install.sh after editing such an agent to refresh the converted copy.
+# Every install also links the kernel rules (AGENTS.md) to $CLAUDE/rules/kernel.md.
 # Existing files are never overwritten: any conflict stops everything, nothing is linked.
 set -euo pipefail
 
@@ -165,6 +166,7 @@ install() {
     ln -s "$(target_of "$n" "$src")" "$dst"; count=$((count + 1))
   done <<< "$PLAN"
   echo; echo "linked $count new item(s)."
+  link_kernel
 
   # Related items that were not part of the install.
   while IFS='|' read -r n why; do
@@ -175,6 +177,17 @@ install() {
       else echo "  note: $n works with $w (upstream skill, not in this repo: see upstream.md)"; fi
     done
   done <<< "$PLAN"
+}
+
+# Kernel rules: AGENTS.md -> $CLAUDE/rules/kernel.md, loaded by every Claude Code session.
+# Never overwrites: a real file or foreign link there is reported and left alone.
+link_kernel() {
+  local dst="$CLAUDE/rules/kernel.md"
+  if [ -L "$dst" ] && [ "$dst" -ef "$REPO/AGENTS.md" ]; then return 0
+  elif [ -e "$dst" ] || [ -L "$dst" ]; then
+    echo "  note: $dst exists and is not our link; kernel not linked." >&2; return 0
+  fi
+  mkdir -p "$(dirname "$dst")"; ln -s "$REPO/AGENTS.md" "$dst"; echo "linked kernel: $dst"
 }
 
 # --- remove ----------------------------------------------------------------------
