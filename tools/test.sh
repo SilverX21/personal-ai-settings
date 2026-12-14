@@ -3,7 +3,9 @@
 #
 #   ./tools/test.sh
 #
-# Covers: dotnet-master guard.sh (project detection, secret files, rm, force-push, :main deletes),
+# Covers: dotnet-master guard.sh (project detection, secret files, rm in command position,
+# force-push and deletes of main/master: refspecs, wildcards, :, @/HEAD, --all/--mirror/--tags,
+# cd before the push, push.default, remote.<name>.push),
 # tools/claude-agent.py (model/tools conversion), install.sh (install, links, conflicts,
 # --remove) and each skill's scripts/validate_skill.py.
 # Works only in mktemp directories and on a copy of the repo: your ~/.claude is never touched.
@@ -142,6 +144,85 @@ for c in 'git push -f' 'git push --force origin' 'git push --force-with-lease' "
 for c in 'git push' 'git push -f origin HEAD' 'git push -f origin feat' 'git -c push.default=current push -f'; do up allow "$c"; done
 git -C "$ONUP" config branch.feat.merge refs/heads/feature/y
 up allow 'git push -f'
+
+# Groups with a space: `( cd …` and `{ cd …` still move the dir the push runs in.
+for c in "( cd $ONMAIN && git push -f )" "{ cd $ONMAIN; git push -f; }" "( cd $ONMAIN; git push --force origin )"; do
+  g deny "$ONFEAT" Bash command "$c"
+done
+g allow "$ONMAIN" Bash command "( cd $ONFEAT && git push -f )"
+# A ( … ) subshell's cd ends at its ); a { … } group's cd carries on.
+for c in "( cd $ONFEAT ) && git push -f" "(cd $ONFEAT) && git push -f" "( cd $ONFEAT && true ); git push -f" \
+         "( cd $ONFEAT && ( cd $ONFEAT ) ); git push -f"; do g deny "$ONMAIN" Bash command "$c"; done
+g allow "$ONMAIN" Bash command "{ cd $ONFEAT; } && git push -f"
+g deny  "$ONFEAT" Bash command "{ cd $ONMAIN; } && git push -f"
+
+# @ is HEAD.
+for c in 'git push -f origin @' 'git push origin +@' 'git push origin @ --force'; do g deny "$ONMAIN" Bash command "$c"; done
+for c in 'git push -f origin @' 'git push origin +@'; do g allow "$ONFEAT" Bash command "$c"; done
+g allow "$ONMAIN" Bash command 'git push origin @'
+
+# The matching refspec `:` updates every branch that exists on both sides, main included.
+for c in 'git push -f origin :' 'git push origin +:' "git push origin '+:'" 'git push origin : --force'; do gb deny "$c"; done
+gb allow 'git push origin :'                              # matching without force: fast-forward only
+for c in 'git -c push.default=matching push -f' 'git -c push.default=matching push --force origin'; do
+  g deny "$ONFEAT" Bash command "$c"
+done
+g allow "$ONFEAT" Bash command 'git -c push.default=matching push'
+ONMATCH="$W/on-match"; gitrepo "$ONMATCH" feat; git -C "$ONMATCH" config push.default matching
+g deny  "$ONMATCH" Bash command 'git push -f'
+g allow "$ONMATCH" Bash command 'git push'
+g allow "$ONMATCH" Bash command 'git -c push.default=simple push -f'   # -c wins over the repo
+
+# remote.<name>.push replaces push.default for a push with no refspec.
+ONRP="$W/on-rp"; gitrepo "$ONRP" feat; git -C "$ONRP" config remote.origin.push 'refs/heads/*:refs/heads/*'
+rp() { g "$1" "$ONRP" Bash command "$2"; }
+for c in 'git push -f' 'git push -f origin' "cd $ONRP && git push --force"; do rp deny "$c"; done
+for c in 'git push' 'git push -f other' 'git push -f origin feat'; do rp allow "$c"; done
+git -C "$ONRP" config remote.other.push '+refs/heads/main:refs/heads/main'
+rp deny 'git push other'                                  # + in the config forces without -f
+git -C "$ONRP" config branch.feat.pushRemote other
+rp deny 'git push'                                        # branch.<b>.pushRemote picks the remote
+ONRPM="$W/on-rp-main"; gitrepo "$ONRPM" main; git -C "$ONRPM" config remote.origin.push 'refs/heads/feat:refs/heads/feat'
+g allow "$ONRPM" Bash command 'git push -f'               # the config pushes feat only, not main
+g deny  "$ONRPM" Bash command 'git push -f origin HEAD'
+
+# --tags pushes only tags (checked against git 2.56): no default push of main.
+for c in 'git push -f --tags' 'git push --tags -f origin' 'git push --force --tags origin'; do g allow "$ONMAIN" Bash command "$c"; done
+for c in 'git push -f --tags origin HEAD' 'git push -f --tags origin main'; do g deny "$ONMAIN" Bash command "$c"; done
+
+# Short flags are read one by one; -o takes the rest of the word (or the next word) as a value.
+for c in 'git push -oforce origin main' 'git push -oxd origin main' 'git push -uo ci.skip origin main' \
+         'git push -ofoo -u origin main'; do gb allow "$c"; done
+for c in 'git push -fo ci.skip origin main' 'git push -uf -oci.skip origin main' 'git push -do x origin main'; do
+  gb deny "$c"
+done
+
+# --prune deletes remote branches with no local counterpart (checked against git 2.56).
+for c in "git push --prune origin 'refs/heads/*:refs/heads/*'" 'git push --prune origin refs/heads/*:refs/heads/*' \
+         'git push --prune --all origin' "git push origin --prune 'refs/*:refs/*'"; do gb deny "$c"; done
+for c in "git push --prune origin 'refs/heads/feature/*:refs/heads/feature/*'" 'git push --prune origin main' \
+         "git push --prune origin 'refs/tags/*:refs/tags/*'"; do gb allow "$c"; done
+# A bare --prune uses the remote.<name>.push wildcard from config the same way.
+ONPR="$W/on-prune"; gitrepo "$ONPR" feat; git -C "$ONPR" config remote.origin.push 'refs/heads/*:refs/heads/*'
+for c in 'git push --prune' 'git push --prune origin'; do g deny "$ONPR" Bash command "$c"; done
+g allow "$ONPR" Bash command 'git push'
+git -C "$ONPR" config remote.origin.push 'refs/heads/feature/*:refs/heads/feature/*'
+g allow "$ONPR" Bash command 'git push --prune'
+
+# rm -i stays denied: `yes | rm -ri /` answers every prompt, and the guard can't see the pipe.
+for c in 'rm -ri /' 'yes | rm -ri /' 'rm -rif /' 'rm -rI ~' 'rm --interactive -r ~'; do gb deny "$c"; done
+
+# PROTECTED_BRANCHES is the one list of protected names; the deny message names them.
+sed "s/^PROTECTED_BRANCHES=.*/PROTECTED_BRANCHES='main master release'/" "$GUARD" > "$W/guard-release.sh"
+chmod +x "$W/guard-release.sh"
+for c in 'git push -f origin release' 'git push origin :release' "git push --prune origin 'refs/heads/rel*'"; do
+  GUARD="$W/guard-release.sh" gb deny "$c"
+done
+GUARD="$W/guard-release.sh" gb deny 'git push -f origin main'
+gb allow 'git push -f origin release'
+reason="$(jq -n --arg c "$NET" '{tool_name:"Bash",cwd:$c,tool_input:{command:"git push origin :main"}}' | "$GUARD" \
+          | jq -r '.hookSpecificOutput.permissionDecisionReason')"
+t "deny message names delete and the branches (got $reason)" '[[ "$reason" == "Force-push or delete of a protected branch (main master)"* ]]'
 
 # Unchanged rules: destructive SQL, remote EF migrations.
 gb deny 'psql -c "DROP TABLE users"'
