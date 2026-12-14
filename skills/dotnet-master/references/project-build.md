@@ -90,8 +90,18 @@ Projects then reference without a version: `<PackageReference Include="ErrorOr" 
 `version` is a **floor, not a target**. Never copy a version from an example or from
 memory: look up the latest stable SDK of the target major (`dotnet --list-sdks`,
 `dotnet --version`, or the official .NET releases index) and use that. `latestFeature`
-then picks the newest installed feature band and patch. Do not roll to the next major
-(`latestMajor`) — the major follows the project's `TargetFramework`.
+then picks the newest installed feature band and patch.
+
+**Never move to a new major version on your own** — SDK, `TargetFramework`, or a package's
+major (`latestMajor` rollForward included). A major can carry breaking changes. Before
+changing it, stop and give the user a report, then wait for approval:
+
+1. What changes: breaking changes and removed or obsolete APIs, from the official release notes.
+2. What it hits in this repo: affected projects, packages and code paths.
+3. The upgrade steps, in order, and how to roll back.
+4. Risks, and which tests prove it still works.
+
+Minor and patch updates inside the current major need no report.
 
 Without `global.json`, CI and each developer machine can silently build on different SDKs.
 
