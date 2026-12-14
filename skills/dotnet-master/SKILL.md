@@ -797,3 +797,7 @@ Load on demand — not part of the baseline context.
 - `references/antipatterns.md` — full anti-patterns list (load for code review)
 - `references/csharp-14.md` — C# 14 language features (load when using them)
 - `references/dotnet-cli.md` — dotnet CLI cheat sheet (load for CLI, EF, user-secrets commands)
+- `references/error-handling.md` — ErrorOr results, exceptions, ProblemDetails (load when writing or reviewing error handling)
+- `references/project-build.md` — csproj, Directory.Build.props, Directory.Packages.props, global.json, NuGet, analyzers, packaging (load for project and build config)
+- `references/testing.md` — xUnit v3, NSubstitute, Testcontainers, Shouldly (load when writing or reviewing tests)
+- `references/time.md` — dates, times, time zones, clocks, timers (load when handling time)
