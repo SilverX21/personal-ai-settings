@@ -54,7 +54,8 @@ frontmatter() {
   awk '{sub(/\r$/, "")} NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1' "$f"
 }
 # links <src> <key> -> space separated names
-links() { frontmatter "$1" | sed -n "s/^[[:space:]]*$2:[[:space:]]*//p" | head -1 | tr -d '"' | tr ',' ' ' | tr -s ' ' | sed 's/^ //;s/ $//'; }
+# Strips inline `# comments` and both quote styles, which YAML allows and README examples use.
+links() { frontmatter "$1" | sed -n "s/^[[:space:]]*$2:[[:space:]]*//p" | head -1 | sed 's/[[:space:]]*#.*//' | tr -d "\"'" | tr ',' ' ' | tr -s ' ' | sed 's/^ //;s/ $//'; }
 # Only real items: skills/<name>/SKILL.md and agents/<name>.md. Stray files are ignored.
 all_names() {
   local f
@@ -82,7 +83,8 @@ status_of() { # <name>  -> not-installed | linked | old-link | other-link | copy
 
 # Which side of a differing copy was touched last? Local mtimes only, no network.
 # A hint, not proof: a fresh clone or copy resets mtimes.
-newest() { find "$1" -type f -exec stat -f %m {} + 2>/dev/null | sort -n | tail -1; }
+# -L: agents/dotnet-*.md are symlinks; without it find sees a link, not a file, and returns nothing.
+newest() { find -L "$1" -type f -exec stat -f %m {} + 2>/dev/null | sort -n | tail -1; }
 newer_side() { # <src> <dst> -> "repo is newer" | "installed copy is newer" | "same age"
   local a b; a="$(newest "$1")"; b="$(newest "$2")"; a="${a:-0}"; b="${b:-0}"
   if [ "$a" -gt "$b" ]; then echo "repo is newer"
@@ -177,12 +179,15 @@ install() {
 
 # --- remove ----------------------------------------------------------------------
 remove() {
-  local n src dst
+  local n src dst tgt
   for n in "$@"; do src_of "$n" >/dev/null || { echo "unknown item: $n. Nothing removed." >&2; exit 1; }; done
   for n in "$@"; do
     src="$(src_of "$n")"
     dst="$(dst_of "$n" "$src")"
-    if [ -L "$dst" ] && [[ "$(readlink "$dst")" == "$REPO"/* ]]; then
+    tgt="$(target_of "$n" "$src")"
+    # Same test as status_of (-ef), so relative links and links via another path to the repo
+    # count as ours; the readlink prefix still catches dangling links into .build/agents.
+    if [ -L "$dst" ] && { [ "$dst" -ef "$tgt" ] || [ "$dst" -ef "$src" ] || [[ "$(readlink "$dst")" == "$REPO"/* ]]; }; then
       rm "$dst"; echo "removed $dst"
     elif [ -e "$dst" ] || [ -L "$dst" ]; then
       echo "skipped $n: $dst is not a link into this repo; remove it yourself." >&2

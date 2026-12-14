@@ -31,7 +31,13 @@ TOOL_MAP = {
 DROP_KEYS = {"argument-hint", "user-invocable"}  # Copilot-only, Claude Code ignores them
 
 
+def is_claude_tool(name):
+    """Claude Code tool names are capitalized (Read, Bash) or MCP tools (mcp__server__tool)."""
+    return bool(name) and (name[0].isupper() or name.startswith("mcp__"))
+
+
 def split_front_matter(text):
+    """Expects LF; Path.read_text() already turns CRLF into LF (universal newlines)."""
     m = re.match(r"---\n(.*?\n)---\n", text, re.S)
     return (m.group(1), text[m.end():]) if m else (None, text)
 
@@ -76,7 +82,7 @@ def claude_model(entries):
 def claude_tools(entries):
     out = []
     for e in entries:
-        if e[:1].isupper() or e.startswith("mcp__"):  # already a Claude tool name
+        if is_claude_tool(e):
             names = [e]
         else:
             names = TOOL_MAP.get(e.split("/")[0], [])
@@ -106,14 +112,17 @@ def convert(text):
                 print("warning: no Claude model in list, model line dropped", file=sys.stderr)
         elif key == "tools":
             e = items(blk)
-            if e and all(x[:1].isupper() for x in e):
+            if e and all(is_claude_tool(x) for x in e):
                 lines.extend(blk)  # already Claude format
                 continue
             t = claude_tools(e)
             if t:
                 lines.append("tools: " + ", ".join(t))
             else:
-                print("warning: no tools map to Claude Code, tools line dropped", file=sys.stderr)
+                # Never drop the line: Claude Code gives an agent with no `tools:` every tool.
+                # Kept as is, `tools: []` stays empty and an unmapped list fails to launch.
+                lines.extend(blk)
+                print("warning: no tools map to Claude Code, tools line kept as is", file=sys.stderr)
         else:
             lines.extend(blk)
     return "---\n" + "\n".join(lines) + "\n---\n" + body

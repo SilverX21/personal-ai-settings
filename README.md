@@ -174,6 +174,8 @@ catalog: it prints both columns. Current links:
 1. Skill: `skills/<name>/SKILL.md`. Agent: `agents/<name>.md`. Name = folder/file name.
 2. If it needs other items, add `requires:` / `works-with:` (see above).
 3. `./install.sh <name>`.
+4. If you changed `install.sh`, `tools/`, a hook script or a `validate_skill.py`, run
+   `./tools/test.sh` (see [Testing](#testing)).
 
 **Agent front matter.** `agents/*.md` can keep Copilot-style `model: [fallback list]` and
 `tools: [vscode, execute, ...]`. Claude Code needs one model string and Claude tool names, so
@@ -181,7 +183,8 @@ catalog: it prints both columns. Current links:
 (git-ignored) and the link in `~/.claude/agents` points there. Model: first `Claude ...`
 entry becomes `claude-<family>-<version>`. Tools: `execute`->Bash, `read`->Read,
 `edit`->Edit+Write, `search`->Grep+Glob, `web`->WebFetch+WebSearch, `agent`->Agent,
-`todo`->TodoWrite; VS Code/extension tools are dropped. Agents already in Claude format are
+`todo`->TodoWrite; VS Code/extension tools are dropped. If none map (or the list is `[]`),
+the `tools:` line is kept as written, because an agent with no `tools:` gets every tool. Agents already in Claude format are
 linked directly. After editing an agent, run `./install.sh` to refresh its converted copy.
 
 The `dotnet-*` agents live in `skills/dotnet-master/agents/` (it is also a plugin); `agents/dotnet-*.md` are symlinks to them so `install.sh` sees them.
@@ -192,6 +195,25 @@ not installed separately.
 
 Prompts: [`prompts/`](prompts/README.md). Best practices: [`best-practices/`](best-practices/README.md).
 Upstream skills: [`upstream.md`](upstream.md), installed with `npx skills` or `/plugin`.
+
+## Testing
+
+```sh
+./tools/test.sh
+```
+
+Expected: `pass=N fail=0` and exit code 0 (about 10–15 s). Each failure prints a `FAIL` line.
+It needs `bash`, `jq`, `python3` and `rsync`, and it works only in temporary folders and on a
+copy of the repo, so your `~/.claude` is never touched.
+
+| Part | What it checks |
+| --- | --- |
+| `dotnet-master` `guard.sh` | .NET project detection (`.sln`, `.slnx`, project files, `Directory.Build.props`, `global.json`), secret files vs `.env.example`, `rm -rf` on root-ish paths vs `bin/`, force-push to `main`/`master` |
+| `tools/claude-agent.py` | model and tools conversion, Windows line endings, `tools:` never dropped |
+| `install.sh` | `requires:` resolution (with comments and quotes), links into `.build/agents`, conflicts stop everything, `--remove` (relative links, real files, dependents warning), mtime hint on symlinked sources |
+| `skills/*/scripts/validate_skill.py` | each skill's own structure check |
+
+Add a case when you fix a bug in one of these, so it stays fixed.
 
 ## Conventions
 

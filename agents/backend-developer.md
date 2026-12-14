@@ -154,15 +154,18 @@ Application services **never throw for expected failures**. Return `FluentResult
 
 ### Step 5 — Implement the repository
 
-Interface lives in the application layer; implementation in infrastructure. EF Core for aggregate-level persistence; Dapper for complex read queries or reporting. Always use bound parameters — never string interpolation. Preserve PostgreSQL RLS: set `app.current_org_id` on the connection before any tenant-scoped query.
+Interface lives in the application layer; implementation in infrastructure. EF Core for aggregate-level persistence; Dapper for complex read queries or reporting. Always use bound parameters — never string interpolation. Preserve PostgreSQL RLS: set `app.current_org_id` in the transaction before any tenant-scoped query.
 
 ## Tenancy Pattern
 
-Set RLS context before any tenant-scoped DB operation. Prefer `RlsDbConnectionInterceptor` (set on every connection open) over manual per-query setup:
+Set RLS context inside the transaction that wraps the tenant-scoped work. Use `set_config(..., true)`, not `SET`: `SET` takes no parameters, and a session-level value survives on the pooled connection and can leak to the next tenant. The `true` makes it transaction-local, so it ends at commit or rollback — which is also why it needs an explicit transaction (outside one it lasts a single statement). If you centralise this in an interceptor, hook transaction start, not connection open.
 
 ```csharp
-await dbContext.Database.ExecuteSqlRawAsync(
-    "SET app.current_org_id = {0}", orgId.Value, ct);
+await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+await dbContext.Database.ExecuteSqlAsync(
+    $"SELECT set_config('app.current_org_id', {orgId.Value.ToString()}, true)", ct);
+// ... tenant-scoped queries and SaveChangesAsync ...
+await tx.CommitAsync(ct);
 ```
 
 Cache keys, Hangfire payloads, SignalR groups, Redis keys: namespaced `org:{orgId}:workspace:{workspaceId}:<resource>`.

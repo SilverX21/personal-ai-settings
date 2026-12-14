@@ -3,6 +3,6 @@
 # Planning scratch
 .claude/tmp/
 graphify-out/*
-# Python bytecode from tools/ and tests/
+# Python bytecode
 __pycache__/
 .build/

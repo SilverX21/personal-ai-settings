@@ -22,7 +22,7 @@ plugin.
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SKILL.md`                           | Declares in-scope artifacts and the modification boundary                                                                                                                          |
 | `format.sh` · `lint-antipatterns.sh` | C# source only, via `is_csharp_source()` — also excludes `bin/`, `obj/`, `node_modules/`, and generated `*.g.cs` / `*.Designer.cs`                                                 |
-| `guard.sh`                           | **Deliberately repo-wide.** It is a safety guard, not a .NET analyzer — a leaked `.pem` is a leaked `.pem` in any language. It only blocks; it never reads, analyzes, or modifies. |
+| `guard.sh`                           | **File-type-wide inside a .NET repo; exits 0 outside one.** A .NET repo is any folder (or parent) with `*.sln`/`*.slnx`, `*.csproj`/`*.fsproj`/`*.vbproj`, `Directory.Build.props` or `global.json`. It is a safety guard, not a .NET analyzer — a leaked `.pem` is a leaked `.pem` in any language. It only blocks; it never reads, analyzes, or modifies. |
 | Agents                               | Scan with `-prune` on directory names and `--include` on .NET globs                                                                                                                |
 
 Exclusions match **directory segments**, never substrings — `grep -v "bin\|obj\|Tests"`
@@ -129,8 +129,14 @@ and run the scripts in `scripts/` (paths use `${CLAUDE_PLUGIN_ROOT}`):
 ├── .claude-plugin/
 │   └── plugin.json                     # manifest — promotes this folder to a plugin
 ├── SKILL.md                            # the skill (→ dotnet-master:dotnet-master)
-├── references/
-│   └── antipatterns.md                 # full anti-patterns list (loaded on demand)
+├── references/                         # loaded on demand; SKILL.md says when
+│   ├── antipatterns.md                 # full anti-patterns list
+│   ├── csharp-14.md                    # C# 14 language features
+│   ├── dotnet-cli.md                   # dotnet CLI, EF, user-secrets commands
+│   ├── error-handling.md               # ErrorOr, exceptions, ProblemDetails
+│   ├── project-build.md                # csproj, Directory.*.props, NuGet, analyzers
+│   ├── testing.md                      # xUnit v3, NSubstitute, Testcontainers, Shouldly
+│   └── time.md                         # dates, time zones, TimeProvider
 ├── agents/                             # the five specialists
 │   ├── dotnet-architect.md
 │   ├── dotnet-implementer.md
@@ -160,7 +166,6 @@ Code) to pick them up. Edits to `SKILL.md` take effect immediately.
 
 - `@agent-dotnet-master:dotnet-architect <task>` — call an agent directly
 - the `dotnet-master:scaffold-feature` skill — run the full pipeline
-- `/agents` — manage agents and inspect which skills they preload
 - `/plugin` — enable/disable the plugin and view its components
 - Or let the main session delegate via the Task tool when a task matches an agent's description
 
@@ -178,8 +183,15 @@ Code) to pick them up. Edits to `SKILL.md` take effect immediately.
 Subagents don't inherit skills automatically — they preload them from the `skills:` frontmatter.
 Verify the wiring in two steps.
 
-**1. Config check.** Run `/agents` and confirm each agent lists `dotnet-master`
-under its skills. Confirm `/plugin` shows `dotnet-master` enabled with its skill, agents, hooks,
+**1. Config check.** `/agents` no longer exists. In a normal terminal, confirm the agents load:
+
+```sh
+claude -p hi --output-format stream-json --verbose --max-turns 1 | grep -o '"agents":\[[^]]*\]'
+```
+
+Expected: the five `dotnet-master:dotnet-*` agents. Then confirm each agent file preloads the
+skill: `grep -A1 '^skills:' ~/.claude/skills/dotnet-master/agents/*.md` shows `- dotnet-master`
+for all five. Confirm `/plugin` shows `dotnet-master` enabled with its skill, agents, hooks,
 and command.
 
 **2. Behavioral probe.** The agents no longer contain the standards, so ask an agent something
@@ -211,7 +223,7 @@ Because a subagent returns only its final summary, phrase the probe so the answe
 that summary (the prompts above do).
 
 **If a probe fails:** the skill isn't being loaded. Re-check the plugin is enabled, that the
-skill resolves as `dotnet-master:dotnet-master`, and that `/agents` shows the reference, then
+skill resolves as `dotnet-master:dotnet-master`, and that the config check above passes, then
 re-run. As a fallback you can add an explicit line to the agent body ("Load and follow the
 `dotnet-master:dotnet-master` skill first"), but the frontmatter field is the documented
 mechanism and should be enough.

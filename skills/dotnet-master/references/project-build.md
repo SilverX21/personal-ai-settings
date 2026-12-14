@@ -44,7 +44,7 @@ keep the analyzers running as warnings.
 <!-- tests/Directory.Build.props — sits beside the test projects -->
 <Project>
   <!-- Import the root file first, then override it. -->
-  <Import Project="$([MSBuild]::GetPathOfFileAbove($(MSBuildThisFileFile), $(MSBuildThisFileDirectory)..))" />
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
   <PropertyGroup>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
