@@ -166,7 +166,7 @@ Open follow-up items: [list from task list]
 | `apps/api` only       | `backend-developer`                            | ASP.NET Core 10, EF Core, Dapper   |
 | `apps/web` only       | `frontend-developer`                           | React + Vite, MSAL, TanStack Query |
 | `apps/api + apps/web` | `backend-developer`, then `frontend-developer` | One slice, two agents              |
-| `infrastructure/*`    | `infra-e2e-tester`                             | If missing, handle directly + tell |
+| `infrastructure/*`    | `infra-e2e-tester`                             | Terraform, Bicep, Helm, CI         |
 | Tests (API)           | `dotnet-tester`                                | xUnit v3, Testcontainers           |
 | Tests (web)           | `frontend-developer`                           | Vitest, written first in Phase 2   |
 | Architecture design   | `principal-software-engineer`                  | Always Phase 1                     |

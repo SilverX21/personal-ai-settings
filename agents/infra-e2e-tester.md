@@ -64,7 +64,8 @@ only because a tool is absent.
 1. Find what exists: `rg --files -g '*.tf' -g '*.bicep' -g 'Dockerfile*' -g '*.yml'` and the repo's
    infrastructure folder. Match its layout, naming and module style.
 2. Make the change. Pin versions (providers, images, actions). Prefer variables over literals.
-3. Run the validation commands that exist, from the list in Hard Rule 1.
+3. Run the validation commands the repo supports: `fmt`, `validate`, `plan`, `lint`, `what-if`,
+   `helm template`, `--dry-run`. Never `apply` or `deploy`.
 4. Review for: public exposure, over-broad IAM or roles, missing encryption, missing tags,
    state or data loss on replace, and cost.
 5. In `RISKS`, say what a `plan` shows being replaced or destroyed.

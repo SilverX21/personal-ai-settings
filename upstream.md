@@ -85,6 +85,6 @@ Third-party agents kept in `agents/`. Sources confirmed by comparing the body te
 | principal-software-engineer | github/awesome-copilot | `agents/principal-software-engineer.agent.md` | MIT |
 | dotnet-self-learning-architect | github/awesome-copilot | `agents/dotnet-self-learning-architect.agent.md` | MIT |
 
-`dotnet-self-learning-architect`: 16 body lines differ from upstream (local edits: name, .NET 10).
+`dotnet-self-learning-architect`: body differs from upstream in 4 lines only (list numbering: steps 2-5 renumbered to `1.`). Measured 2026-12-14 against `github/awesome-copilot`, ignoring front matter.
 
 `ci-monitor-subagent` has no tool limit here. Upstream limits it to two Nx MCP tools with `allowed-tools:` (Claude Code ignores that key for agents), and a `tools:` limit makes Claude Code refuse to spawn it when the Nx plugin is missing (tested). The body tells it to use only the Nx MCP tools and to reply `UNAVAILABLE` if they are absent.
