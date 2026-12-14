@@ -72,6 +72,7 @@ Capture: component list, contract signatures, security constraints, open risks �
 
 Inputs: iteration N/MAX, feature paragraph, Phase 1 ADR summary, open risks, scaffold flags, and (if loop > 1) compact Phase 4/5 findings.
 Path-scoped repo rules (if any) apply on their file globs — do not re-list them.
+Infrastructure layer: delegate to `infra-e2e-tester` (see Pre-Flight step 3 for the fallback). It validates and plans only; a human applies. Capture its `RISKS` → task list.
 Ask for: paths-only of created/modified files. No file contents in response. Thin handlers, services for logic, repositories for persistence.
 Capture: file list, deferred items → task list.
 
@@ -87,6 +88,7 @@ Capture: test files list, layers covered, gaps → task list.
 ### Phase 4 — Security Review → `code-reviewer` (with `security-review` skill)
 
 Inputs: feature paragraph, Phase 2 + Phase 3 modified files. The `security-review` skill references all applicable rules — do not re-list them.
+Infrastructure changes: also pass the Phase 2 `RISKS` from `infra-e2e-tester`, and review for public exposure, over-broad roles and hard-coded secrets.
 Required output format (no prose):
 
 ```
