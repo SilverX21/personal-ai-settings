@@ -4,9 +4,10 @@ How work is handed over. Loaded for handoffs and scope decisions.
 
 ---
 
-## Never commit
+## Commit only when asked
 
-When an implementation is complete, **stop and report**. Nuno reviews and commits.
+When an implementation is complete, **stop and report**. Commit only when Nuno asks.
+**Never push or open a PR without asking**, even after a commit was approved.
 
 ## Handoff format
 

@@ -50,8 +50,9 @@ sync by hand.
 
 ## Handoff
 
-- **Never commit.** Stop and report: what and why · files changed (grouped) · how to
-  test · step-by-step guide · suggested commit message · what became configurable.
+- **Commit only when asked. Never push or open a PR without asking.** When done, stop and
+  report: what and why · files changed (grouped) · how to test · step-by-step guide ·
+  suggested commit message · what became configurable.
 - Commits follow Conventional Commits: `feat:` `fix:` `docs:` `chore:` `refactor:` `test:`
 
 ## Code review
