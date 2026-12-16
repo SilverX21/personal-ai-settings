@@ -31,7 +31,7 @@ $ARGUMENTS
 8. **Check for a PR hand-off.** If `.claude/skills/prepare-pr` or `.github/skills/prepare-pr` exists, the PR step becomes a hand-off to `/prepare-pr` (step 14).
 9. **Confirm once.** This is the single yes before anything leaves the machine. Name the work item (the existing id, or the new title and type that will be created), the branch, the target branch, the push URL (`git remote get-url --push origin`, which can differ from the fetch URL), and, unless step 8 found `prepare-pr`, the PR repo (`<org_url>`, `<project>`, `<repo>`); with a hand-off, say the PR is left to `/prepare-pr`. If the user says no, stop: nothing was created, committed or pushed.
 10. **Create the work item** if it is new: `az boards work-item create --type '<type>' --title '<title>' --org '<org_url>' --project '<project>'`. Read its id from the output.
-11. **Commit.** Build the message with `<helper> commit-msg '<type>' '<scope>' '<wi>' '<message>'`. If the current branch is the default branch, first create a branch with `git checkout -b '<branch>'`, where `<branch>` is the output of `<helper> slug '<type>' '<message>'`. Never commit on the default branch. Send the message on stdin, so the shell never parses it. No AI attribution trailer.
+11. **Commit.** Build the message with `<helper> commit-msg '<type>' '<scope>' '<wi>' '<message>'`. Its output, like `feat(api): #42 add thing`, is the `<subject>`: the commit's first line and the PR title. If the current branch is the default branch, first create a branch with `git checkout -b '<branch>'`, where `<branch>` is the output of `<helper> slug '<type>' '<message>'`. Never commit on the default branch. Send the message on stdin, so the shell never parses it. No AI attribution trailer.
 
     ```bash
     git commit -F - <<'ADO_DELIVER_MSG'
@@ -40,7 +40,7 @@ $ARGUMENTS
     ```
 
 12. **Push.** `git push -u origin HEAD`.
-13. **PR.** Unless step 8 found `prepare-pr`: `az repos pr create --source-branch '<branch>' --target-branch '<default>' --title '<message>' --work-items '<wi>' --repository '<repo>' --org '<org_url>' --project '<project>'`.
+13. **PR.** Unless step 8 found `prepare-pr`: `az repos pr create --source-branch '<branch>' --target-branch '<default>' --title '<subject>' --work-items '<wi>' --repository '<repo>' --org '<org_url>' --project '<project>'`.
 14. **Hand-off or report.** With `prepare-pr`, stop after the push and tell the user to run `/prepare-pr`. Otherwise report the commit, the branch, the work item and the PR URL.
 
 ## Why this design
