@@ -18,7 +18,6 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 | Item | What's left |
 |---|---|
 | 4.4 | Archive unused agents (14 still linked) |
-| 4.5 | Drop the extra style layers: `caveman` and `i-have-adhd` are still enabled |
 | 4.6 | Trim big tool outputs (no hook yet) |
 | 4.7 | Decide on the plan-tool threshold |
 | 5 | Build `review-gate` and `whats-next`. Run the Part C eval. Try `/ado-deliver` on a throwaway branch (Part B steps 6–7) |
@@ -297,9 +296,9 @@ Part C: Check
   3. Cheap explorer: add `~/.claude/agents/Explore.md` with `model: haiku` (docs-supported override).
   4. Lower `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` to 5–8.
 
-### 4.5 🟡 Overlapping style layers
+### 4.5 ✅ Overlapping style layers
 
-> **Partly done:** "sacrifice grammar" removed; `outputStyle: Concise` set. `caveman` and `i-have-adhd` still enabled.
+> **Done:** "sacrifice grammar" removed; `outputStyle: Concise` set. ⛔ Won't do (decided 2026-12-16): `caveman` and `i-have-adhd` stay enabled, because they're used a lot.
 
 - **Finding:** `outputStyle: Concise` + caveman plugin (`/caveman` 93×) + i-have-adhd + kernel "be concise" +
   AGENTS.md "sacrifice grammar". Five sources for one preference; they cost context and can conflict
