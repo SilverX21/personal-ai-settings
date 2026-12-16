@@ -49,6 +49,6 @@ $ARGUMENTS
 - The `az` CLI after `az login` replaces tokens in files or prompts.
 - `allowed-tools` pre-approves read-only `az` commands and `git checkout -b`. It pre-approves neither `git add` (nothing is staged for the user) nor `git commit`: a glob like `<<*` would also approve flags after the heredoc, such as `--no-verify`, so the commit prompts. Creating a work item, pushing and opening a PR always prompt, because they leave the machine, and they all come after the one confirmation.
 - Values reach the shell only inside single quotes, or on stdin for the commit message. `parse` rejects names with shell characters, and `wi-id` and `wi-type` accept only digits and a fixed list of types.
-- One yes covers the work item, the commit, the push and the PR, and it comes before any of them, so a "no" leaves nothing behind. Typing the command is the request to commit (see [`AGENTS.md`](../../AGENTS.md)).
+- One yes covers the work item, the commit, the push and the PR, and it comes before any of them, so a "no" leaves nothing behind. Typing the command is the request to commit (see [`collaboration.md`](../../best-practices/collaboration.md)).
 - Default work item type is `Task`; override with `--type`.
 - A project `prepare-pr` skill owns the PR text, so this skill stops after the push when one exists.

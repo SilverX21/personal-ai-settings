@@ -9,6 +9,8 @@ How work is handed over. Loaded for handoffs and scope decisions.
 When an implementation is complete, **stop and report**. Commit only when Nuno asks.
 **Never push or open a PR without asking**, even after a commit was approved.
 
+One exception: typing a slash command whose purpose is to deliver a change, such as `/ado-deliver`, counts as the request to commit. The skill still asks once, before it creates, commits or pushes anything, and a "no" leaves nothing behind. It never stages files.
+
 ## Handoff format
 
 1. **What I did and why** — short summary, tied to the story ID
