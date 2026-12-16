@@ -100,9 +100,15 @@ def rel(root, path):
 
 
 def js_spec(root, f):
-    if JS_TEST.search(f) or "__tests__/" in f.replace(os.sep, "/"):
-        return f
     d, name = os.path.split(f)
+    if JS_TEST.search(f):
+        return f
+    if os.path.basename(d) == "__tests__":
+        # Jest runs any file here, but a helper is not a test. Treat a plain-named file
+        # as one only when the source it would test sits next to the folder.
+        stem = re.sub(r"\.(spec|test)$", "", os.path.splitext(name)[0])
+        parent = os.path.dirname(d)
+        return f if any(os.path.isfile(os.path.join(root, parent, stem + e)) for e in JS_EXT) else None
     stem = os.path.splitext(name)[0]
     cands = [os.path.join(d, f"{stem}.{kind}{ext}") for kind in ("spec", "test") for ext in JS_EXT]
     td = os.path.join(root, d, "__tests__")

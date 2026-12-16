@@ -426,6 +426,11 @@ mkfile libs/demo/src/deep/vitest.config.ts; mkfile libs/demo/src/deep/d.ts; mkfi
 t "nx project beats a nearer vitest config" '[ "$(cmds libs/demo/src/deep/d.ts)" = "pnpm nx test demo -- libs/demo/src/deep/d.spec.ts" ]'
 mkfile j/package.json '{"jest":{}}'; mkfile j/package-lock.json; mkfile j/__tests__/k.test.js; mkfile j/k.js
 t "jest key + __tests__ + npm"            '[ "$(cmds j/k.js)" = "npx jest j/__tests__/k.test.js" ]'
+# a helper under __tests__ is not a test; a plain-named file there is one only when it sits beside the source it tests
+mkfile j/__tests__/util.js; mkfile j/__tests__/k2.js; mkfile j/k2.js
+t "__tests__ helper -> unmapped, no command" '[ -z "$(cmds j/__tests__/util.js)" ] && [ "$(unm j/__tests__/util.js)" = "j/__tests__/util.js" ]'
+t "__tests__ file named like its source maps to itself" '[ "$(cmds j/__tests__/k2.js)" = "npx jest j/__tests__/k2.js" ]'
+t "__tests__ *.test file maps to itself"  '[ "$(cmds j/__tests__/k.test.js)" = "npx jest j/__tests__/k.test.js" ]'
 mkfile bare/app.ts; mkfile bare/app.spec.ts
 t "no runner marker -> unmapped"          '[ -z "$(cmds bare/app.ts)" ] && [ "$(unm bare/app.ts)" = "bare/app.ts" ]'
 # .NET
