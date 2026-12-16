@@ -71,6 +71,7 @@ newer" hint uses BSD `stat` and is unreliable elsewhere.
 | `infra-e2e-tester` | agent | infrastructure, Playwright E2E and k6 load tests; never applies or deploys | nothing |
 | `ci-monitor-subagent`, `DocsExplorer` | agent | CI status helper (needs the Nx MCP) and docs lookup | nothing |
 | `plan-explorer`, `plan-code`, `plan-tests`, `plan-docs` | agent | planning subagents | `plan-explorer` (for the last three) |
+| `Explore` | agent | replaces the built-in Explore: read-only code search on Haiku | nothing |
 
 The table above is a snapshot. The live catalog is the output of `./install.sh`.
 
@@ -190,7 +191,8 @@ entry becomes `claude-<family>-<version>`. Tools: `execute`->Bash, `read`->Read,
 `edit`->Edit+Write, `search`->Grep+Glob, `web`->WebFetch+WebSearch, `agent`->Agent,
 `todo`->TodoWrite; VS Code/extension tools are dropped. If none map (or the list is `[]`),
 the `tools:` line is kept as written, because an agent with no `tools:` gets every tool. Agents already in Claude format are
-linked directly. After editing an agent, run `./install.sh` to refresh its converted copy.
+linked directly: Claude tool names, and a `model:` that is a full `claude-...` ID or an alias
+(`sonnet`, `opus`, `haiku`, `inherit`). After editing an agent, run `./install.sh` to refresh its converted copy.
 
 The `dotnet-*` agents live in `skills/dotnet-master/agents/` (it is also a plugin); `agents/dotnet-*.md` are symlinks to them so `install.sh` sees them.
 

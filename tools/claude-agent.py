@@ -29,6 +29,12 @@ TOOL_MAP = {
     "glob": ["Glob"],
 }
 DROP_KEYS = {"argument-hint", "user-invocable"}  # Copilot-only, Claude Code ignores them
+# Values Claude Code's agent `model:` accepts besides a full model ID.
+MODEL_ALIASES = {"sonnet", "opus", "haiku", "inherit"}
+
+
+def is_claude_model(value):
+    return value in MODEL_ALIASES or bool(re.fullmatch(r"claude-[\w.-]+", value))
 
 
 def is_claude_tool(name):
@@ -102,7 +108,7 @@ def convert(text):
             continue
         if key == "model":
             e = items(blk)
-            if len(e) == 1 and re.fullmatch(r"claude-[\w.-]+", e[0]):
+            if len(e) == 1 and is_claude_model(e[0]):
                 lines.extend(blk)  # already Claude format
                 continue
             m = claude_model(e)

@@ -9,23 +9,45 @@ budget, writer/reviewer pattern, Stop-hook examples, skill preloading into subag
 
 Order: smallest fix → biggest change. Each item: **Finding → Why → Fix**.
 
+## Status — checked 2026-12-16
+
+Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checked from files) · ⛔ won't do.
+
+**Still to do:**
+
+| Item | What's left |
+|---|---|
+| 1.4 | Rename IoT `.claude/skills/security-review` (step 3) |
+| 2.3 | Add `# Compact instructions` to IoT `CLAUDE.md` |
+| 4.3 | Keep one handoff tool: `~/.claude/skills/handoff` **and** the `handoff@benai-mods` plugin are both on |
+| 4.4 | Archive unused agents (14 still linked) |
+| 4.5 | Drop the extra style layers: `caveman` and `i-have-adhd` are still enabled |
+| 4.6 | Trim big tool outputs (no hook yet) |
+| 4.7 | Decide on the plan-tool threshold |
+| 5 | Build `review-gate` and `whats-next`. Run the Part C eval. Try `/ado-deliver` on a throwaway branch (Part B steps 6–7) |
+| 6 | Extract the shared text of `new-project.md` / `ongoing-project.md` into one file |
+| 7 | `ui-verifier`, protect-files hook, auto-format hook, post-compaction context hook |
+| 8.3 | Add IoT `.worktreeinclude` |
+
 ---
 
 ## 0. The 20% that gives 80%
 
-| # | Do this | Effort | Section |
-|---|---|---|---|
-| 1 | Load the kernel rules in every project (today they're **not loaded** in IoT-Platform, where 55% of your prompts happen) | 5 min | 1.1 |
-| 2 | Set `attribution` to empty in settings: stop typing "no AI attribution" | 1 min | 1.2 |
-| 3 | Give Claude a check to run (test/command/screenshot) in every task prompt, and ask for the evidence | habit | 2.1 |
-| 4 | Turn IoT-Platform `.github/instructions/*` into `.claude/rules/*` with `paths:`, so they auto-load by file | 1 h | 4.1 |
-| 5 | Build 3 skills: `ado-deliver`, `fix-finding`, `test-affected` + use the prompt templates | 2–3 h | 5, 6 |
+| # | Do this | Effort | Section | Status |
+|---|---|---|---|---|
+| 1 | Load the kernel rules in every project (today they're **not loaded** in IoT-Platform, where 55% of your prompts happen) | 5 min | 1.1 | ✅ |
+| 2 | Set `attribution` to empty in settings: stop typing "no AI attribution" | 1 min | 1.2 | ✅ |
+| 3 | Give Claude a check to run (test/command/screenshot) in every task prompt, and ask for the evidence | habit | 2.1 | 🔁 |
+| 4 | Turn IoT-Platform `.github/instructions/*` into `.claude/rules/*` with `paths:`, so they auto-load by file | 1 h | 4.1 | ✅ |
+| 5 | Build 3 skills: `ado-deliver`, `fix-finding`, `test-affected` + use the prompt templates | 2–3 h | 5, 6 | 🟡 3 skills installed; 2 to build; templates ✅ |
 
 ---
 
 ## 1. One-line config fixes (minutes each)
 
-### 1.1 Kernel rules don't load in IoT-Platform — **Critical**
+### 1.1 ✅ Kernel rules don't load in IoT-Platform — **Critical**
+
+> **Done:** `install.sh` links `AGENTS.md` → `~/.claude/rules/kernel.md` (a symlink, not a copy: edit the repo file, not the link). IoT `CLAUDE.md` starts with `@AGENTS.md`. `~/AGENTS.md` holds only graphify; "sacrifice grammar" is gone.
 
 - **Finding:** IoT-Platform has a `CLAUDE.md`. Claude Code reads `AGENTS.md` **only when no CLAUDE.md exists** in the
   working directory or above (memory docs). Checked the last 5 IoT-Platform transcripts: `~/AGENTS.md` and this
@@ -54,7 +76,9 @@ already says to do this, it just wasn't done there.
 
 Alt: `/config` → *Project instructions* → `claude-md-and-agents-md` loads both files everywhere.
 
-### 1.2 "No AI attribution" typed by hand — 24 prompts
+### 1.2 ✅ "No AI attribution" typed by hand — 24 prompts
+
+> **Done:** `attribution` empty in `~/.claude/settings.json` and IoT `.claude/settings.json`.
 
 - **Finding:** 24 prompts mention attribution ("no AI attribution trailer" etc.). The rule also lives in IoT CLAUDE.md and
   copilot-instructions. CLAUDE.md is guidance; the harness still injects a `Co-Authored-By` instruction.
@@ -65,7 +89,9 @@ Alt: `/config` → *Project instructions* → `claude-md-and-agents-md` loads bo
 3. If you want it everywhere, add it to `~/.claude/settings.json` instead.
 4. Commit something small in a new session → expected: no `Co-Authored-By` line in `git log -1`.
 
-### 1.3 Transcripts auto-deleted after 30 days
+### 1.3 ✅ Transcripts auto-deleted after 30 days
+
+> **Done:** `cleanupPeriodDays: 180` in `~/.claude/settings.json`.
 
 - **Finding:** 308 sessions in history, only 91 main transcripts left (oldest ≈ 2026-11-11). `cleanupPeriodDays`
   unset → 30-day default. Same retention sweeps
@@ -73,7 +99,9 @@ Alt: `/config` → *Project instructions* → `claude-md-and-agents-md` loads bo
 - **Fix:** add `"cleanupPeriodDays": 180` to `~/.claude/settings.json`. Lets `/insights`, `/usage` and audits like
   this one see the full half-year.
 
-### 1.4 Custom `/plan` shadows the built-in `/plan`
+### 1.4 🟡 Custom `/plan` shadows the built-in `/plan`
+
+> **Partly done:** `~/.claude/commands/plan.md` deleted. Step 2 ⛔ won't do (decided 2026-12-16): `code-review` is Matt Pocock's upstream skill (`~/.agents/.skill-lock.json`), shared with Grok and Junie and called by name from his `implement`, `implement-spec`, `ask-matt` and `tdd` skills, so it keeps its name. Step 3 still open.
 
 - **Finding:** `~/.claude/commands/plan.md` defines `/plan`. Built-in `/plan [description]` enters plan mode.
   You also have `plan-master` (same content). Same story for skills named `code-review` and `security-review`
@@ -85,25 +113,31 @@ Alt: `/config` → *Project instructions* → `claude-md-and-agents-md` loads bo
      than the bundled one).
   3. Rename IoT `.claude/skills/security-review` → `iot-security-review`, or delete it if the bundled one is enough.
 
-### 1.5 `/steps` can't be used by Claude
+### 1.5 ✅ `/steps` can't be used by Claude
+
+> **Done:** `disable-model-invocation` removed.
 
 - **Finding:** `skills/steps/SKILL.md` has `disable-model-invocation: true`, so `steps` isn't in Claude's skill
   list. When you write "use the /steps skill" inside a prompt, Claude can't load it (this report applies its format
   by hand).
 - **Fix:** remove that line. It has no side effects; manual-only is meant for deploy/commit-type skills.
 
-### 1.6 `/reload-skills` used 23×, `/reload-plugins` 40×
+### 1.6 🔁 `/reload-skills` used 23×, `/reload-plugins` 40×
 
 - **Finding:** skill edits under skill dirs are picked up live (skills docs). `/reload-skills` is only needed for
   new folders/renames.
 - **Fix:** stop running it after editing a SKILL.md body.
 
-### 1.7 Cap session size before quality drops
+### 1.7 ⛔ Cap session size before quality drops
+
+> **Won't do** (decided 2026-12-16): no `autoCompactWindow` cap. Manage size by hand (see 2.3).
 
 - **Finding:** p90 peak context 230k, max 739k (see 2.3). 1M window means auto-compaction kicks in very late.
 - **Fix:** `/autocompact 300k` (or `"autoCompactWindow"` in settings) so long sessions compact before they degrade.
 
-### 1.8 `/model` typed 69×, `/effort` 18×
+### 1.8 ✅ `/model` typed 69×, `/effort` 18×
+
+> **Done:** `fix-finding` has `effort: high`, `test-affected` has `model: sonnet` (installed 2026-12-16).
 
 - **Fix:** put `model:` / `effort:` in the frontmatter of the skills that need them (e.g. `fix-finding` →
   `effort: high`; `test-affected` → `model: sonnet`). Mid-prompt switch: **Option+P** (model), **Option+O** (fast).
@@ -115,7 +149,7 @@ Alt: `/config` → *Project instructions* → `claude-md-and-agents-md` loads bo
 
 ## 2. Habits (free, biggest quality lever)
 
-### 2.1 Give Claude a check — Anthropic's #1 practice
+### 2.1 🔁 Give Claude a check — Anthropic's #1 practice
 
 Docs: *"Give Claude a check to run. If it has no pass/fail check, 'looks done' is all it has."*
 Your prompts already do this well in IoT ("write the failing test first and show it red"). Extend it:
@@ -123,13 +157,15 @@ Your prompts already do this well in IoT ("write the failing test first and show
 - UI work (136 prompts with screenshots you pasted): let Claude take its own screenshots — `/run` + `/verify`, or
   Playwright MCP. You paste only when it disagrees with reality.
 
-### 2.2 Two failed corrections → `/clear`, not a third
+### 2.2 🔁 Two failed corrections → `/clear`, not a third
 
 Docs: *"`/clear` plus one new prompt that folds in what you learned works better almost every time."*
 Your `/clear` count (145) is good. Add the rule: after 2 misses, `/clear` + rewritten prompt.
 Alt: **Esc Esc** (empty input) → `/rewind` → "Restore code and conversation" to the last good point.
 
-### 2.3 Watch session size
+### 2.3 🟡 Watch session size
+
+> **Open:** step 3 (`# Compact instructions` in IoT `CLAUDE.md`). The rest is habit.
 
 - **Finding:** peak context per session p50 61k, **p90 230k, max 739k**; 21 sessions over 200k.
   Every turn re-sends the whole conversation. Long mixed sessions lower adherence.
@@ -140,21 +176,23 @@ Alt: **Esc Esc** (empty input) → `/rewind` → "Restore code and conversation"
      branch, failing test names, decisions".
   4. Side questions → `/btw` (not added to history). You used it 10× — use it more.
 
-### 2.4 Batch approvals — ~120 "yes / go / continue" prompts
+### 2.4 🔁 Batch approvals — ~120 "yes / go / continue" prompts
 
 - **Finding:** ~120 one-word confirmations ("yes", "go", "yes, please :)", "you can continue").
   Each is a full turn re-sending context.
 - **Fix:** state the stop points up front: *"Do A, B, C. Stop only before push."* For long work use `/goal <done
   condition>` so Claude keeps going until the condition holds.
 
-### 2.5 Kernel "Never commit" vs reality
+### 2.5 ✅ Kernel "Never commit" vs reality
+
+> **Done:** kernel now says "Commit only when asked. Never push or open a PR without asking."
 
 - **Finding:** kernel says "Never commit". You ask for commits constantly (323 prompts mention commit; 34
   `caveman-commit` runs; many "commit X, then ask before pushing").
 - **Fix:** change the kernel rule to what you actually want: *"Commit only when asked. Never push or open a PR without
   asking."* Contradictory rules cost turns and make Claude second-guess.
 
-### 2.6 Prompt style: drop old tricks
+### 2.6 🔁 Prompt style: drop old tricks
 
 Docs list as obsolete: IMPORTANT / ALL CAPS, "think hard", "be thorough", "don't be lazy", describing architecture in
 CLAUDE.md. If a rule keeps getting missed, it belongs in a **hook or deny rule**, not more emphasis.
@@ -193,7 +231,9 @@ Used by you: `/clear` 145, `/code-review` 53, `/security-review` 19, `/btw` 10, 
 
 ## 4. Cleanup (hours) — less noise, faster sessions
 
-### 4.1 IoT-Platform: Copilot rules → Claude rules
+### 4.1 ✅ IoT-Platform: Copilot rules → Claude rules
+
+> **Done:** 16 `.claude/rules/*.md` with `paths:`, generated by `.claude/scripts/sync-claude-rules.mjs` (with a test) on a SessionStart hook instead of pre-commit. `CLAUDE.md` is 198 lines and no longer says "open the instructions file yourself". Not checked: `/doctor prompt-audit`, `/context all`.
 
 - **Finding:** IoT CLAUDE.md tells Claude to **manually open** `.github/instructions/<area>.instructions.md`
   (16 files, path-scoped via `applyTo:`). It often won't. CLAUDE.md is also 231 lines / 14k chars (docs: keep
@@ -219,7 +259,9 @@ Part C: Check
 
 **Done when:** rules load by path without being asked; CLAUDE.md < 200 lines.
 
-### 4.2 Hooks firing on every tool call for tools you may not use
+### 4.2 ✅ Hooks firing on every tool call for tools you may not use
+
+> **Done:** only the Rex SessionStart hook is left in `~/.claude/settings.json`.
 
 - **Finding:** every tool call runs 2 PreToolUse + 2 PostToolUse hooks: iTerm2 `cc-status` (async) and the
   **Orca** hook (synchronous) — Orca isn't running now. With Orca off the script exits fast, so the cost is one
@@ -230,7 +272,9 @@ Part C: Check
   2. `/hooks` → remove entries of the ones you dropped (or edit `~/.claude/settings.json` → `hooks`).
   3. Back up first: `cp ~/.claude/settings.json ~/.claude/settings.json.bak-$(date +%Y%m%d)`.
 
-### 4.3 Skill sprawl
+### 4.3 🟡 Skill sprawl
+
+> **Partly done:** 31 user skills, 27 IoT skills, 0 duplicated; `skillOverrides` down to 9 + 15 (user) and 5 (IoT). Open: 2 handoff tools (skill + `handoff@benai-mods` plugin); `/doctor` not checked.
 
 - **Finding:** 78 user skills + 64 IoT project skills; **38 duplicated** in both places; ~70 entries in two
   `skillOverrides: off` lists; 10 benai mods; 3 handoff tools (`handoff`, `claude-handoff`, handoff mod).
@@ -244,7 +288,9 @@ Part C: Check
   4. Keep one handoff tool.
   5. Run `/doctor` → remove what it lists as unused.
 
-### 4.4 Agent sprawl
+### 4.4 🟡 Agent sprawl
+
+> **Partly done (2026-12-16):** `Explore` agent added in the repo (`agents/Explore.md`, linked by `install.sh` to `~/.claude/agents/Explore.md`; `model: haiku`, tools `Read, Grep, Glob, Bash`, read-only prompt; `tools/claude-agent.py` now keeps model aliases instead of dropping them); `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` lowered 20 → 8 (backup: `~/.claude/settings.json.bak-20261216`). Open: step 1 (archive unused agents) and step 2 (enforced `tools:` on reviewers).
 
 - **Finding:** 14 user agents + plugin dotnet agents + same agents in `agents/` and `skills/dotnet-master/agents/`.
   Real use in retained transcripts (~last month only — check `/usage` before archiving): `general-purpose` 41, `web-fetch` 15, `infra-e2e-tester` 8, everything else ≤3.
@@ -255,38 +301,42 @@ Part C: Check
   3. Cheap explorer: add `~/.claude/agents/Explore.md` with `model: haiku` (docs-supported override).
   4. Lower `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` to 5–8.
 
-### 4.5 Overlapping style layers
+### 4.5 🟡 Overlapping style layers
+
+> **Partly done:** "sacrifice grammar" removed; `outputStyle: Concise` set. `caveman` and `i-have-adhd` still enabled.
 
 - **Finding:** `outputStyle: Concise` + caveman plugin (`/caveman` 93×) + i-have-adhd + kernel "be concise" +
   AGENTS.md "sacrifice grammar". Five sources for one preference; they cost context and can conflict
   ("clarity beats concision" vs "sacrifice grammar").
 - **Fix:** keep one (kernel rule + `outputStyle`), drop the rest or use caveman only on demand.
 
-### 4.6 Big tool outputs
+### 4.6 ⬜ Big tool outputs
 
 - **Finding:** 106 tool results > 20k chars (test runs, logs, `az` JSON). Default inline Bash cap is 30k chars.
 - **Fix:** PreToolUse hook (docs pattern) that rewrites test commands to pipe through `tail -n 100`; or tell skills
   to use `dotnet test --logger "console;verbosity=minimal"`, `jq` filters on `az` output, `grep ERROR` on logs.
   Run verbose suites in a subagent so only a summary returns.
 
-### 4.7 helper-desk plan tool overhead
+### 4.7 ⬜ helper-desk plan tool overhead
 
 - **Finding:** `mcp__helper-desk__plan` = 1,132 of ~5,400 tool calls (~21%). Each is a round-trip.
 - **Fix:** raise its threshold to tasks with 4+ steps, or accept it as the price of the progress bar.
 
 ---
 
-## 5. New skills (from your repeated prompts)
+## 5. 🟡 New skills (from your repeated prompts)
+
+> **Partly done:** #1–3 written and installed with `./install.sh` on 2026-12-16 (links in `~/.claude/skills`). `test-affected` is in Claude's skill list; `ado-deliver` and `fix-finding` are manual-only (`disable-model-invocation`), so they only show in the `/` menu. Not yet tried on a real branch. #4 and #5 not started.
 
 Format for all: `SKILL.md` < 500 lines, key use case first in `description`, scripts in `scripts/`.
 
 | # | Skill | Evidence | What it does | Frontmatter |
 |---|---|---|---|---|
-| 1 | `ado-deliver` | 97 Bash calls hand-building `TOKEN=$(az …)` + `ORG=…`; "create the WI, commit with #wiid, push, create PR" | create/show work item, branch `<type>/<desc>`, commit `type(scope): #wiid msg`, push, PR with WI link | `disable-model-invocation: true`, `allowed-tools: Bash(az *) Bash(git add *) Bash(git commit *) Bash(git checkout *)` (push stays gated) |
-| 2 | `fix-finding` | "Fix code-review finding #2 … failing test first … re-run affected tests" (dozens) | `/fix-finding <ids>`: read findings table → per id: failing test (show red) → fix → green → affected tests only → update Status column | `argument-hint: [finding ids]`, `effort: high` |
-| 3 | `test-affected` | "run X tests only", `NX_PARALLEL=1`, `nx affected -t test` soft-denied | map changed files → Nx projects / .NET test filters; print exact commands; run them with trimmed output | `model: sonnet`, `!`git diff --name-only`` injection |
-| 4 | `review-gate` | "re-run /security-review and /code-review on the final diff" | run both on the branch diff in parallel subagents, scoped "correctness, skip style", output kernel review table | `context: fork` |
-| 5 | `whats-next` | "what's next?", "what's missing?", "merged! what's next?" | read `docs/plan/*.md` / RESUME.md + open WIs + branch state → next 3 actions | read-only |
+| 1 🟡 | `ado-deliver` | 97 Bash calls hand-building `TOKEN=$(az …)` + `ORG=…`; "create the WI, commit with #wiid, push, create PR" | create/show work item, branch `<type>/<desc>`, commit `type(scope): #wiid msg`, push, PR with WI link | `disable-model-invocation: true`, `allowed-tools: Bash(az *) Bash(git add *) Bash(git commit *) Bash(git checkout *)` (push stays gated) |
+| 2 🟡 | `fix-finding` | "Fix code-review finding #2 … failing test first … re-run affected tests" (dozens) | `/fix-finding <ids>`: read findings table → per id: failing test (show red) → fix → green → affected tests only → update Status column | `argument-hint: [finding ids]`, `effort: high` |
+| 3 🟡 | `test-affected` | "run X tests only", `NX_PARALLEL=1`, `nx affected -t test` soft-denied | map changed files → Nx projects / .NET test filters; print exact commands; run them with trimmed output | `model: sonnet`, `!`git diff --name-only`` injection |
+| 4 ⬜ | `review-gate` | "re-run /security-review and /code-review on the final diff" | run both on the branch diff in parallel subagents, scoped "correctness, skip style", output kernel review table | `context: fork` |
+| 5 ⬜ | `whats-next` | "what's next?", "what's missing?", "merged! what's next?" | read `docs/plan/*.md` / RESUME.md + open WIs + branch state → next 3 actions | read-only |
 
 Step guide — build skill #1 (pattern for the rest):
 
@@ -312,7 +362,9 @@ Part C: Eval
 
 ---
 
-## 6. New prompts (copy-paste templates)
+## 6. 🟡 New prompts (copy-paste templates)
+
+> **Partly done:** `prompts/templates.md` has all 5 templates. Shared-text extraction of `new-project.md` / `ongoing-project.md` still open.
 
 Put these in `prompts/templates.md`. They encode the docs' rules: specific files, a check to run, explicit stop points.
 
@@ -360,16 +412,18 @@ both reference, so they can't drift.
 
 ---
 
-## 7. New agents / hooks
+## 7. 🟡 New agents / hooks
 
-| Item | Type | Why |
-|---|---|---|
-| `Explore` override, `model: haiku` | agent | cheap codebase sweeps |
-| `ui-verifier` (Playwright MCP, `tools:` browser + Read) | agent | stops you pasting screenshots; returns a pass/fail + screenshot |
-| Protect-files hook (`.env`, `*.lock`, migrations already applied) | PreToolUse, exit 2 | rules that must never break → hooks, not CLAUDE.md |
-| Auto-format after edit (`dotnet format` on `.cs`, prettier on `.ts/.tsx`) | PostToolUse `Edit\|Write` | removes "fix formatting" turns |
-| Re-inject context after compaction (`git branch --show-current; git log -5 --oneline; cat .claude/RESUME.md`) | SessionStart matcher `compact` | keeps branch/WI after compaction |
-| Push guard (`Bash(git push *)` → ask) | permission `ask` rule | matches your real rule, deterministic |
+> **Partly done:** push guard is in `~/.claude/settings.json` (`ask`); `Explore` override added. The rest is open.
+
+| Item | Type | Why | Status |
+|---|---|---|---|
+| `Explore` override, `model: haiku` | agent | cheap codebase sweeps | ✅ |
+| `ui-verifier` (Playwright MCP, `tools:` browser + Read) | agent | stops you pasting screenshots; returns a pass/fail + screenshot | ⬜ |
+| Protect-files hook (`.env`, `*.lock`, migrations already applied) | PreToolUse, exit 2 | rules that must never break → hooks, not CLAUDE.md | ⬜ |
+| Auto-format after edit (`dotnet format` on `.cs`, prettier on `.ts/.tsx`) | PostToolUse `Edit\|Write` | removes "fix formatting" turns | ⬜ |
+| Re-inject context after compaction (`git branch --show-current; git log -5 --oneline; cat .claude/RESUME.md`) | SessionStart matcher `compact` | keeps branch/WI after compaction | ⬜ |
+| Push guard (`Bash(git push *)` → ask) | permission `ask` rule | matches your real rule, deterministic | ✅ |
 
 Skip a Stop-hook "run all tests" gate for now: it runs every turn end and costs tokens; use `review-gate` on demand.
 
@@ -377,21 +431,21 @@ Skip a Stop-hook "run all tests" gate for now: it runs every turn end and costs 
 
 ## 8. Bigger workflow upgrades
 
-### 8.1 Writer / reviewer split
+### 8.1 🔁 Writer / reviewer split
 Docs pattern: one session writes, a **fresh** session reviews without having seen the writing. Today you review in the
 same session (reviewer has the author's bias). Do: finish feature → `/clear` (or `claude -w review`) →
 `/code-review high` → paste findings back → `/fix-finding`.
 
-### 8.2 Spec-first for features
+### 8.2 🔁 Spec-first for features
 Docs: have Claude interview you and write `SPEC.md`, then build in a **new** session from the spec. You have
 `grilling` / `to-spec` already — make the flow fixed: `/grilling` → `to-spec` → `/clear` → `/plan-master SPEC.md`
 → implement.
 
-### 8.3 Parallel work with worktrees
+### 8.3 ⬜ Parallel work with worktrees
 `claude -w <task>` per independent task (you already have `.claude/worktrees` in IoT). Add needed gitignored files
 (`.env`) to `.worktreeinclude`. Use `/batch` for mechanical repo-wide changes.
 
-### 8.4 Headless for repetitive chores
+### 8.4 🔁 Headless for repetitive chores
 `claude -p "…" --allowedTools "…" --max-turns 20 --max-budget-usd 2 --output-format json` for things like
 "update docs/platform/e2e-feature-coverage.md from specs". Run on 3 items first, fix the prompt, then the rest.
 

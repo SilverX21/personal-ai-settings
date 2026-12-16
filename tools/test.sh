@@ -341,6 +341,8 @@ agent copilot  a '["Claude Sonnet 5.5 (anthropic)", "GPT-6.2 Sol (copilot)", "Ge
 agent empty    b 'claude-sonnet-5-5' '[]'
 agent unmapped c '["Claude Sonnet 5.5 (anthropic)"]' '[vscode, github/foo]'
 agent claude   d 'claude-sonnet-5-5' 'Read, mcp__srv__do'
+agent alias    f 'haiku' 'Read, Grep, Glob, Bash'
+agent inherit  g 'inherit' 'Read'
 printf -- '---\r\nname: e\r\nmodel: ["Claude Haiku 5.5 (anthropic)"]\r\ntools: [read]\r\n---\r\nbody\r\n' > "$C/in/crlf.md"
 python3 -I "$REPO/tools/claude-agent.py" "$C/in" "$C/out" 2>"$C/err"
 t "Copilot model -> first Claude entry"  'grep -qx "model: claude-sonnet-5-5" "$C/out/copilot.md"'
@@ -349,6 +351,9 @@ t "CRLF agent converted"                 'grep -qx "model: claude-haiku-5-5" "$C
 t "tools: [] kept (omitting = all tools)" '! [ -e "$C/out/empty.md" ]'
 t "unmapped tools line kept, not dropped" 'grep -qx "tools: \[vscode, github/foo\]" "$C/out/unmapped.md"'
 t "unmapped tools warns"                 'grep -q "tools line kept as is" "$C/err"'
+t "model alias (haiku) agent not written" '! [ -e "$C/out/alias.md" ]'
+t "model: inherit agent not written"     '! [ -e "$C/out/inherit.md" ]'
+t "model alias doesn't warn"             '! grep -q "model line dropped" "$C/err"'
 t "Claude-format agent (mcp__) not written" '! [ -e "$C/out/claude.md" ]'
 
 fi
