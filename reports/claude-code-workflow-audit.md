@@ -17,7 +17,6 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 
 | Item | What's left |
 |---|---|
-| 4.4 | Archive unused agents (14 still linked) |
 | 4.6 | Trim big tool outputs (no hook yet) |
 | 4.7 | Decide on the plan-tool threshold |
 | 5 | Build `review-gate` and `whats-next`. Run the Part C eval. Try `/ado-deliver` on a throwaway branch (Part B steps 6–7) |
@@ -283,9 +282,9 @@ Part C: Check
   4. Keep one handoff tool.
   5. Run `/doctor` → remove what it lists as unused.
 
-### 4.4 🟡 Agent sprawl
+### 4.4 ✅ Agent sprawl
 
-> **Partly done (2026-12-16):** `Explore` agent added in the repo (`agents/Explore.md`, linked by `install.sh` to `~/.claude/agents/Explore.md`; `model: haiku`, tools `Read, Grep, Glob, Bash`, read-only prompt; `tools/claude-agent.py` now keeps model aliases instead of dropping them); `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` lowered 20 → 8 (backup: `~/.claude/settings.json.bak-20261216`). Open: step 1 (archive unused agents) and step 2 (enforced `tools:` on reviewers).
+> **Partly done (2026-12-16):** `Explore` agent added in the repo (`agents/Explore.md`, linked by `install.sh` to `~/.claude/agents/Explore.md`; `model: haiku`, tools `Read, Grep, Glob, Bash`, read-only prompt; `tools/claude-agent.py` now keeps model aliases instead of dropping them); `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` lowered 20 → 8 (backup: `~/.claude/settings.json.bak-20261216`). ⛔ Won't do (decided 2026-12-16): step 1 (archive unused agents) and step 2 (enforced `tools:` on reviewers), because they're not needed.
 
 - **Finding:** 14 user agents + plugin dotnet agents + same agents in `agents/` and `skills/dotnet-master/agents/`.
   Real use in retained transcripts (~last month only — check `/usage` before archiving): `general-purpose` 41, `web-fetch` 15, `infra-e2e-tester` 8, everything else ≤3.
