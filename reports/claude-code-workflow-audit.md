@@ -24,7 +24,6 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 | 5 | Build `review-gate` and `whats-next`. Run the Part C eval. Try `/ado-deliver` on a throwaway branch (Part B steps 6–7) |
 | 6 | Extract the shared text of `new-project.md` / `ongoing-project.md` into one file |
 | 7 | `ui-verifier`, protect-files hook, auto-format hook, post-compaction context hook |
-| 8.3 | Add IoT `.worktreeinclude` |
 
 ---
 
@@ -438,7 +437,14 @@ Docs: have Claude interview you and write `SPEC.md`, then build in a **new** ses
 `grilling` / `to-spec` already — make the flow fixed: `/grilling` → `to-spec` → `/clear` → `/plan-master SPEC.md`
 → implement.
 
-### 8.3 ⬜ Parallel work with worktrees
+### 8.3 ✅ Parallel work with worktrees
+
+> **Done** (2026-12-16): IoT `.worktreeinclude` copies the local Claude setup into each worktree Claude creates: `/CLAUDE.md`, `/.claude/settings.json`, `/.claude/settings.local.json`, `/.claude/rules/**`, `/.claude/skills/**`, `/.claude/scripts/**`. It's local only (in `.git/info/exclude`), like the files it copies. Checked with two throwaway worktrees.
+> - Patterns are anchored with `/`: a bare `CLAUDE.md` also matched `.claude/tmp/backup-*/CLAUDE.md`.
+> - `.claude/` isn't listed whole, because worktrees live in `.claude/worktrees/` and would get copied into each other.
+> - Symlinks aren't copied: `.claude/skills/pr` (a link to `.agents/skills/pr`) is missing in worktrees.
+> - `.env` is left out, so a worktree can't run the app until you copy it. Add `/.env` to the file if you want it.
+
 `claude -w <task>` per independent task (you already have `.claude/worktrees` in IoT). Add needed gitignored files
 (`.env`) to `.worktreeinclude`. Use `/batch` for mechanical repo-wide changes.
 
