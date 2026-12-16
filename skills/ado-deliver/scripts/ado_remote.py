@@ -128,26 +128,27 @@ def commit_msg(t, scope, wi, msg):
     return f"{head}: #{wi} {msg}" if wi else f"{head}: {msg}"
 
 
-def say(value):
+def print_value(value):
     print(value)
     return 0
 
 
-def first_hit(wi):
-    if wi:
-        print(wi)
-    return 0 if wi else 1
+def print_if_found(value):
+    """Print value and exit 0, or print nothing and exit 1 when there is none."""
+    if value:
+        print(value)
+    return 0 if value else 1
 
 
 # command -> (argument count after the command, handler returning the exit code)
 COMMANDS = {
     "parse": (1, lambda a: (json.dump(parse(a[0]), sys.stdout), print(), 0)[2]),
-    "wi-from-branch": (1, lambda a: first_hit(wi_from_branch(a[0]))),
-    "wi-from-commits": (0, lambda a: first_hit(wi_from_commits(sys.stdin.read()))),
-    "wi-id": (1, lambda a: say(wi_id(a[0]))),
-    "wi-type": (1, lambda a: say(wi_type(a[0]))),
-    "slug": (2, lambda a: say(slug(*a))),
-    "commit-msg": (4, lambda a: say(commit_msg(*a))),
+    "wi-from-branch": (1, lambda a: print_if_found(wi_from_branch(a[0]))),
+    "wi-from-commits": (0, lambda a: print_if_found(wi_from_commits(sys.stdin.read()))),
+    "wi-id": (1, lambda a: print_value(wi_id(a[0]))),
+    "wi-type": (1, lambda a: print_value(wi_type(a[0]))),
+    "slug": (2, lambda a: print_value(slug(*a))),
+    "commit-msg": (4, lambda a: print_value(commit_msg(*a))),
 }
 
 

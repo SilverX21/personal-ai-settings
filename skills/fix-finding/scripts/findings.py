@@ -25,6 +25,10 @@ class Err(Exception):
     pass
 
 
+class Usage(Exception):
+    """Wrong command or argument count: print the help text."""
+
+
 def cells(line):
     """Spans (start, end) of each cell. Pipes inside backticks or after a backslash do not split."""
     pipes, in_code, i = [], False, 0
@@ -50,7 +54,7 @@ def is_separator(line, spans):
     return bool(spans) and all(re.fullmatch(r"\s*:?-{3,}:?\s*", line[a:b]) for a, b in spans)
 
 
-def read_rows(lines, start, head, seen):
+def read_rows(lines, start, head):
     """Rows of the table body that begins at lines[start]. Returns (rows, index after the body)."""
     col = {name: n for n, name in enumerate(head)}
     rows, j = [], start
@@ -67,9 +71,6 @@ def read_rows(lines, start, head, seen):
         fid = get("#").lstrip("#").strip()
         if not fid:
             raise Err(f"line {j + 1}: empty finding id")
-        if fid in seen:
-            raise Err(f"duplicate finding id {fid} (lines {seen[fid]} and {j + 1})")
-        seen[fid] = j + 1
         rows.append({
             "id": fid, "criticality": get("criticality"), "type": get("type"),
             "finding": get("finding"), "location": get("file:line"), "effort": get("effort"),
@@ -82,7 +83,7 @@ def read_rows(lines, start, head, seen):
 def parse(text):
     """Return (lines, rows). Each row: dict(id, criticality, ..., status, line, _span)."""
     lines = text.splitlines(keepends=True)
-    rows, seen = [], {}
+    rows = []
     i = 0
     while i < len(lines):
         body = lines[i].rstrip("\r\n")
@@ -93,8 +94,12 @@ def parse(text):
                 raise Err(f"line {i + 1}: findings table has no Status column")
             nxt = lines[i + 1].rstrip("\r\n") if i + 1 < len(lines) else ""
             if is_separator(nxt, cells(nxt) or []):
-                got, i = read_rows(lines, i + 2, head, seen)
-                rows += got
+                got, i = read_rows(lines, i + 2, head)
+                for r in got:
+                    first = next((x for x in rows if x["id"] == r["id"]), None)
+                    if first:
+                        raise Err(f"duplicate finding id {r['id']} (lines {first['line']} and {r['line']})")
+                    rows.append(r)
                 continue
         i += 1
     return lines, rows
@@ -161,7 +166,7 @@ def cmd_all_resolved(path):
 
 def list_open(a):
     if len(a) == 2 and a[1] != "--ids":
-        return None
+        raise Usage
     return cmd_list_open(a[0], len(a) == 2)
 
 
@@ -176,9 +181,10 @@ COMMANDS = {
 def main(argv):
     try:
         spec = COMMANDS.get(argv[0]) if argv else None
-        result = spec[1](argv[1:]) if spec and len(argv) - 1 in spec[0] else None
-        if result is not None:
-            return result
+        if not spec or len(argv) - 1 not in spec[0]:
+            raise Usage
+        return spec[1](argv[1:])
+    except Usage:
         print(__doc__, file=sys.stderr)
         return 2
     except Err as e:

@@ -29,7 +29,7 @@ CS_TEST_DIR = re.compile(r"(^|/)[^/]*Tests?/")
 PM_LOCKS = (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("package-lock.json", "npm"),
             ("bun.lockb", "bun"), ("bun.lock", "bun"))
 EXEC = {"pnpm": "pnpm exec", "yarn": "yarn", "npm": "npx", "bun": "bunx"}
-NX = {"pnpm": "pnpm", "yarn": "yarn", "npm": "npx", "bun": "bunx"}
+NX = {**EXEC, "pnpm": "pnpm"}  # `pnpm nx` runs the local binary without `exec`
 
 
 def ancestors(root, rel):
