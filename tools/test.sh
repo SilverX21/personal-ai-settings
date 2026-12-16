@@ -386,6 +386,8 @@ fi
 
 # --- validate_skill.py --------------------------------------------------------------------
 if begin "validate_skill.py"; then
+t "README testing table lists tools/validate_skills.py" 'grep -q "^| .tools/validate_skills.py. |" "$REPO/README.md"'
+t "README add-a-skill steps mention tools/validate_skills.py" 'sed -n "/^## Add a skill/,/^\*\*Agent front matter/p" "$REPO/README.md" | grep -q "tools/validate_skills.py"'
 for sk in test-affected fix-finding ado-deliver; do
   t "$sk validates (tools/validate_skills.py)" 'python3 -I "$REPO/tools/validate_skills.py" "$REPO/skills/$sk" >"$W/v.out" 2>&1 || { cat "$W/v.out"; false; }'
 done

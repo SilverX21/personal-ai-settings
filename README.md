@@ -178,7 +178,8 @@ catalog: it prints both columns. Current links:
 1. Skill: `skills/<name>/SKILL.md`. Agent: `agents/<name>.md`. Name = folder/file name.
 2. If it needs other items, add `requires:` / `works-with:` (see above).
 3. `./install.sh <name>`.
-4. If you changed `install.sh`, `tools/`, a hook script or a `validate_skill.py`, run
+4. Check a skill's structure with `python3 -I tools/validate_skills.py skills/<name>` (name matches the folder, a description, every `scripts/...` path it mentions exists).
+5. If you changed `install.sh`, `tools/`, a hook script or a `validate_skill.py`, run
    `./tools/test.sh` (see [Testing](#testing)). The same goes for a skill's `scripts/*.py`.
 
 **Agent front matter.** `agents/*.md` can keep Copilot-style `model: [fallback list]` and
@@ -217,6 +218,7 @@ copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is i
 | `tools/claude-agent.py` | model and tools conversion, Windows line endings, `tools:` never dropped |
 | `install.sh` | `requires:` resolution (with comments and quotes), links into `.build/agents`, conflicts stop everything, `--remove` (relative links, real files, dependents warning), mtime hint on symlinked sources |
 | `skills/*/scripts/validate_skill.py` | each skill's own structure check |
+| `tools/validate_skills.py` | the generic check for skills without their own validator (`test-affected`, `fix-finding`, `ado-deliver`): frontmatter name equals the folder, a description, every `scripts/...` path exists, and a bad skill is rejected |
 | `test-affected` | `map_tests.py`: runner per file from marker files, spec/test mapping for Nx, vitest, jest, .NET and pytest, lockfile to package manager, unmapped files, never a project-wide or `affected` command, shell-safe quoting, closest same-named test (or unmapped when tied), `.sln`/`.slnx`, `--from-git` with non-ASCII names |
 | `findings` | `fix-finding`'s `findings.py`: columns by header name, escaped and backticked pipes, open vs closed Status, one-cell `set-status` (other bytes, CRLF and a symlink kept), duplicate or unknown ids and a missing Status column fail without touching the file |
 | `ado-remote` | `ado-deliver`'s `ado_remote.py`: every Azure DevOps URL form parses to one org/project/repo, non-Azure remotes and names with shell characters fail, work item from branch name or commit text (not dates or versions), validated work item id and type, branch slug, Conventional Commit message |
