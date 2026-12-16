@@ -224,6 +224,8 @@ copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is i
 
 Add a case when you fix a bug in one of these, so it stays fixed.
 
+`test-affected` emits a .NET filter of the form `FullyQualifiedName~.FooTests.`, stricter than the plain `~FooTests`. The dots make it match the whole class name, so `MyFooTests` and `FooTests2` are not pulled in (without a namespace the leading dot is dropped). The test file must declare a class named like the file, or the file is unmapped: otherwise the filter matches nothing and `dotnet test` exits 0 having run no test.
+
 ## Conventions
 
 - Technical writing in English; user-facing copy in European Portuguese.
