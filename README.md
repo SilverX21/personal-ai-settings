@@ -61,6 +61,9 @@ newer" hint uses BSD `stat` and is unreliable elsewhere.
 | `plan-master` | skill | plan code, tests and docs with subagents | `plan-explorer`, `plan-code`, `plan-tests`, `plan-docs` |
 | `travel-partner` | skill | iCliGo travel partner guide (pt-PT) | nothing |
 | `steps` | skill | writes step-by-step guides | nothing |
+| `test-affected` | skill | runs only the tests of the changed files, never a full suite | nothing |
+| `fix-finding` | skill | fixes review findings test-first and updates their Status | `test-affected` |
+| `ado-deliver` | skill | commit, push and PR with a work item on Azure DevOps (`az` CLI) | nothing |
 | `dotnet-architect`, `-implementer`, `-tester`, `-reviewer`, `-security` | agent | the .NET pipeline | `dotnet-master` |
 | `backend-developer`, `frontend-developer`, `api-designer` | agent | build and design for the ASP.NET + React stack | nothing |
 | `feature-orchestrator` | agent | runs architect, implement, test and review in a loop | nothing; it calls the agents above, install those too |
@@ -166,6 +169,7 @@ catalog: it prints both columns. Current links:
 | --- | --- | --- |
 | `plan-master` (skill) | `plan-explorer`, `plan-code`, `plan-tests`, `plan-docs` | `grilling` (upstream) |
 | `plan-code`, `plan-tests`, `plan-docs` | `plan-explorer` (writes the brief they read) | `plan-master` |
+| `fix-finding` (skill) | `test-affected` | |
 | `dotnet-master` (skill) | | its 5 agents (optional): `dotnet-architect`, `-implementer`, `-tester`, `-reviewer`, `-security` |
 | each `dotnet-*` agent | `dotnet-master` | the neighbouring agents in the pipeline |
 
@@ -175,7 +179,7 @@ catalog: it prints both columns. Current links:
 2. If it needs other items, add `requires:` / `works-with:` (see above).
 3. `./install.sh <name>`.
 4. If you changed `install.sh`, `tools/`, a hook script or a `validate_skill.py`, run
-   `./tools/test.sh` (see [Testing](#testing)).
+   `./tools/test.sh` (see [Testing](#testing)). The same goes for a skill's `scripts/*.py`.
 
 **Agent front matter.** `agents/*.md` can keep Copilot-style `model: [fallback list]` and
 `tools: [vscode, execute, ...]`. Claude Code needs one model string and Claude tool names, so
@@ -199,7 +203,8 @@ Upstream skills: [`upstream.md`](upstream.md), installed with `npx skills` or `/
 ## Testing
 
 ```sh
-./tools/test.sh
+./tools/test.sh                      # everything
+./tools/test.sh findings ado-remote   # only the named parts
 ```
 
 Expected: `pass=N fail=0` and exit code 0 (about 20–60 s, depending on machine load; most of it is `install.sh`). Each failure prints a `FAIL` line.
@@ -212,6 +217,10 @@ copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is i
 | `tools/claude-agent.py` | model and tools conversion, Windows line endings, `tools:` never dropped |
 | `install.sh` | `requires:` resolution (with comments and quotes), links into `.build/agents`, conflicts stop everything, `--remove` (relative links, real files, dependents warning), mtime hint on symlinked sources |
 | `skills/*/scripts/validate_skill.py` | each skill's own structure check |
+| `test-affected` | `map_tests.py`: runner per file from marker files, spec/test mapping for Nx, vitest, jest, .NET and pytest, lockfile to package manager, unmapped files, never a project-wide or `affected` command, shell-safe quoting, closest same-named test (or unmapped when tied), `.sln`/`.slnx`, `--from-git` with non-ASCII names |
+| `findings` | `fix-finding`'s `findings.py`: columns by header name, escaped and backticked pipes, open vs closed Status, one-cell `set-status` (other bytes, CRLF and a symlink kept), duplicate or unknown ids and a missing Status column fail without touching the file |
+| `ado-remote` | `ado-deliver`'s `ado_remote.py`: every Azure DevOps URL form parses to one org/project/repo, non-Azure remotes and names with shell characters fail, work item from branch name or commit text (not dates or versions), validated work item id and type, branch slug, Conventional Commit message |
+| `runner` | `tools/test.sh`'s own section filter: unknown section exits 2, named sections run only their checks |
 
 Add a case when you fix a bug in one of these, so it stays fixed.
 

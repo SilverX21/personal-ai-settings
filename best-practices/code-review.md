@@ -38,6 +38,11 @@ A table, ordered by criticality (Critical → Low), and within each level from
 Types: `security` · `general bug` · `business-logic bug` · `logic bug` ·
 `compilation error` · `performance` · `accessibility` · `style/best practice`
 
+**Status** is empty or `open` until handled. A finding is closed when Status
+starts with `fixed`, `wontfix`, `won't fix` or `done` (any case). Anything else,
+such as `in progress`, is still open. A fix with nothing testable is
+`fixed (no test: <reason>)`. The `/fix-finding` skill reads and writes this column.
+
 ---
 
 ## Severity scale

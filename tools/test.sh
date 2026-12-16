@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Smoke tests for the repo's executable parts. Zero dependencies beyond the tools they test.
 #
-#   ./tools/test.sh
+#   ./tools/test.sh [section...]   # no argument runs everything
 #
 # Covers: dotnet-master guard.sh (project detection, secret files, rm in command position,
 # force-push and deletes of main/master: refspecs, wildcards, :, @/HEAD, --all/--mirror/--tags,
 # cd before the push, push.default, remote.<name>.push),
 # tools/claude-agent.py (model/tools conversion), install.sh (install, links, conflicts,
-# --remove) and each skill's scripts/validate_skill.py.
+# --remove), each skill's scripts/validate_skill.py, the test-affected, fix-finding and
+# ado-deliver helper scripts (sections test-affected, findings, ado-remote) and this
+# script's own section filter (section runner).
 # Works only in mktemp directories and on a copy of the repo: your ~/.claude is never touched.
 # Exit 0 = all passed. Requires bash, git, jq, python3, rsync.
 set -u
@@ -21,13 +23,25 @@ done
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
 pass=0 fail=0
+# Your own ~/.gitconfig (push.default, ...) must not change what the tests see.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 t() { # <name> <condition, evaluated>
   if eval "$2"; then pass=$((pass + 1)); else fail=$((fail + 1)); printf '  FAIL %s\n' "$1"; fi
 }
 section() { printf '%s\n' "$1"; }
 
+# Section filter: ./tools/test.sh [section...]. No arguments runs everything.
+SQ="'"
+SECTIONS="guard.sh claude-agent.py install.sh validate_skill.py test-affected findings ado-remote runner"
+for a in "$@"; do
+  case " $SECTIONS " in *" $a "*) ;; *) echo "error: unknown section '$a' (known: $SECTIONS)" >&2; exit 2 ;; esac
+done
+ARGS=" $* "
+run_section() { [ -z "${ARGS// /}" ] || case "$ARGS" in *" $1 "*) ;; *) return 1 ;; esac; }
+
 # --- guard.sh -----------------------------------------------------------------------------
+if run_section "guard.sh"; then
 section "guard.sh"
 decision() { # <cwd> <tool> <input-key> <value> -> deny | ask | allow
   local d
@@ -37,8 +51,6 @@ decision() { # <cwd> <tool> <input-key> <value> -> deny | ask | allow
   printf '%s' "${d:-allow}"
 }
 NET="$W/net"; PLAIN="$W/plain"; mkdir -p "$NET" "$PLAIN"; touch "$NET/App.slnx"
-# Your own ~/.gitconfig (push.default, ...) must not change what the guard sees.
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 g()  { want="$1"; got="$(decision "$2" "$3" "$4" "$5")"; t "$want: $3 $5 (got $got)" '[ "$got" = "$want" ]'; }
 gb() { g "$1" "$NET" Bash command "$2"; }
 
@@ -319,7 +331,10 @@ t "deny message names delete and the branches (got $reason)" '[[ "$reason" == "F
 gb deny 'psql -c "DROP TABLE users"'
 gb ask  'dotnet ef database update --connection "Host=x.rds.amazonaws.com"'
 
+fi
+
 # --- claude-agent.py ----------------------------------------------------------------------
+if run_section "claude-agent.py"; then
 section "claude-agent.py"
 C="$W/conv"; mkdir -p "$C/in" "$C/out"
 agent() { printf -- '---\nname: %s\nmodel: %s\ntools: %s\n---\nbody\n' "$2" "$3" "$4" > "$C/in/$1.md"; }
@@ -337,7 +352,10 @@ t "unmapped tools line kept, not dropped" 'grep -qx "tools: \[vscode, github/foo
 t "unmapped tools warns"                 'grep -q "tools line kept as is" "$C/err"'
 t "Claude-format agent (mcp__) not written" '! [ -e "$C/out/claude.md" ]'
 
+fi
+
 # --- install.sh ---------------------------------------------------------------------------
+if run_section "install.sh"; then
 section "install.sh"
 R="$W/repo"; export CLAUDE_CONFIG_DIR="$W/claude"; A="$CLAUDE_CONFIG_DIR/agents"
 rsync -a --exclude .git --exclude graphify-out --exclude .build "$REPO/" "$R/"
@@ -366,12 +384,269 @@ t "newest() follows symlinked sources"    './install.sh | grep -q "dotnet-archit
 t "conflict stops, nothing linked"        '! ./install.sh dotnet-architect dotnet-tester >/dev/null 2>&1 && ! [ -e "$A/dotnet-tester.md" ]'
 cd "$W"
 
+fi
+
 # --- validate_skill.py --------------------------------------------------------------------
+if run_section "validate_skill.py"; then
 section "validate_skill.py"
 for v in "$REPO"/skills/*/scripts/validate_skill.py; do
   s="$(basename "$(dirname "$(dirname "$v")")")"
   t "$s validates" 'python3 -I "$v" >"$W/v.out" 2>&1 || { cat "$W/v.out"; false; }'
 done
+fi
+
+# --- test-affected -------------------------------------------------------------------------
+if run_section "test-affected"; then
+section "test-affected"
+MAP_TESTS="$REPO/skills/test-affected/scripts/map_tests.py"
+R="$W/ta root"; mkdir -p "$R"
+mkfile() { mkdir -p "$R/$(dirname -- "$1")"; printf '%s\n' "${2:-x}" > "$R/$1"; }
+# a .NET test file: optional namespace, then the class named like the file
+mkcs() { mkfile "$1" "${3:+namespace $3;}
+public class $2 { }"; }
+map_tests() { python3 -I "$MAP_TESTS" --root "$R" "$@"; }
+cmds() { map_tests "$@" | jq -r '.commands[].cmd'; }
+unm()  { map_tests "$@" | jq -r '.unmapped[].file'; }
+# Nx workspace with pnpm
+mkfile nx.json '{}'; mkfile pnpm-lock.yaml; mkfile libs/demo/project.json '{"name":"demo"}'
+mkfile libs/demo/src/a.ts; mkfile libs/demo/src/a.spec.ts; mkfile libs/demo/src/b.ts; mkfile README.md
+t "nx: source -> its spec, one project"   '[ "$(cmds libs/demo/src/a.ts)" = "pnpm nx test demo -- libs/demo/src/a.spec.ts" ]'
+t "nx: spec maps to itself"               '[ "$(cmds libs/demo/src/a.spec.ts)" = "pnpm nx test demo -- libs/demo/src/a.spec.ts" ]'
+t "nx: no spec -> unmapped, no command"   '[ -z "$(cmds libs/demo/src/b.ts)" ] && [ "$(unm libs/demo/src/b.ts)" = "libs/demo/src/b.ts" ]'
+t "md file -> unmapped"                   '[ -z "$(cmds README.md)" ] && [ "$(unm README.md)" = "README.md" ]'
+t "deleted file -> unmapped"              '[ -z "$(cmds libs/demo/src/gone.ts)" ] && [ "$(unm libs/demo/src/gone.ts)" = "libs/demo/src/gone.ts" ]'
+t "dedupes the same command"              '[ "$(cmds libs/demo/src/a.ts libs/demo/src/a.spec.ts | wc -l | tr -d " ")" = 1 ]'
+mkfile libs/pkg/project.json '{}'; mkfile libs/pkg/package.json '{"name":"@demo/pkg"}'; mkfile libs/pkg/x.test.ts; mkfile libs/pkg/x.ts
+t "nx: name falls back to package.json"   '[ "$(cmds libs/pkg/x.ts)" = "pnpm nx test @demo/pkg -- libs/pkg/x.test.ts" ]'
+# vitest / jest, other package managers, __tests__
+mkfile v/vitest.config.ts; mkfile v/yarn.lock; mkfile v/m.ts; mkfile v/m.spec.ts
+t "vitest + yarn.lock"                    '[ "$(cmds v/m.ts)" = "yarn vitest run v/m.spec.ts --no-coverage" ]'
+mkfile j/package.json '{"jest":{}}'; mkfile j/package-lock.json; mkfile j/__tests__/k.test.js; mkfile j/k.js
+t "jest key + __tests__ + npm"            '[ "$(cmds j/k.js)" = "npx jest j/__tests__/k.test.js" ]'
+mkfile bare/app.ts; mkfile bare/app.spec.ts
+t "no runner marker -> unmapped"          '[ -z "$(cmds bare/app.ts)" ] && [ "$(unm bare/app.ts)" = "bare/app.ts" ]'
+# .NET
+mkfile dn/src/Foo.csproj; mkfile dn/src/FooService.cs; mkfile dn/src/ProtestService.cs
+mkfile "dn/tests/Foo.Tests/Foo.Tests.csproj"; mkcs dn/tests/Foo.Tests/FooServiceTests.cs FooServiceTests; mkfile "dn/tests/Foo.Tests/Helpers.cs"
+t "dotnet: source -> FooServiceTests filter (no namespace)" '[ "$(cmds dn/src/FooService.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~FooServiceTests.${SQ}" ]'
+t "dotnet: test file maps to itself"      '[ "$(cmds dn/tests/Foo.Tests/FooServiceTests.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~FooServiceTests.${SQ}" ]'
+t "dotnet: ProtestService.cs is not a test" '[ -z "$(cmds dn/src/ProtestService.cs)" ] && [ "$(unm dn/src/ProtestService.cs)" = "dn/src/ProtestService.cs" ]'
+t "dotnet: helper in test project unmapped" '[ -z "$(cmds dn/tests/Foo.Tests/Helpers.cs)" ]'
+# the filter names the whole class: MyBarServiceTests and BarServiceTests2 are not pulled in
+mkfile dn/src/BarService.cs; mkcs dn/tests/Foo.Tests/BarServiceTests.cs BarServiceTests Foo.Tests
+t "dotnet: namespaced class -> .Class. filter" '[ "$(cmds dn/src/BarService.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~.BarServiceTests.${SQ}" ]'
+# the file name must match a class in it, or the filter matches nothing and dotnet exits 0
+mkfile dn/src/Qux.cs; mkfile dn/tests/Foo.Tests/QuxTests.cs 'namespace Foo.Tests;
+public class SomethingElse { }'
+t "dotnet: no class named like the file -> unmapped" '[ -z "$(cmds dn/src/Qux.cs)" ] && map_tests dn/src/Qux.cs | jq -r ".unmapped[0].reason" | grep -q "no class QuxTests"'
+# names that only end in the letters "test" are not test classes (the stem rule is case-sensitive)
+mkfile dn/src/Latest.cs; mkfile dn/src/Contest/Round.cs
+t "dotnet: Latest.cs is not a test"       '[ -z "$(cmds dn/src/Latest.cs)" ] && [ "$(unm dn/src/Latest.cs)" = "dn/src/Latest.cs" ] && map_tests dn/src/Latest.cs | jq -r ".unmapped[0].reason" | grep -q "no LatestTests.cs"'
+t "dotnet: a Contest/ folder is not a test project" '! map_tests dn/src/Contest/Round.cs | jq -r ".unmapped[0].reason" | grep -q "test project"'
+# a class name from a file name stays one shell word
+mkfile 'dn/src/Q$(id).cs'; mkcs 'dn/tests/Foo.Tests/Q$(id)Tests.cs' 'Q$(id)Tests' Foo.Tests
+t "dotnet: \$() in a file name is quoted"  '[ "$(cmds "dn/src/Q\$(id).cs")" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter '"'"'FullyQualifiedName~.Q\$(id)Tests.'"'"'" ]'
+# several equally close test files: say so, never guess
+mkfile amb/Zed.cs; mkcs amb/t1/ZedTests.cs ZedTests; mkfile amb/t1/T.csproj; mkcs amb/t2/ZedTests.cs ZedTests; mkfile amb/t2/T.csproj
+t "dotnet: equally close tests -> unmapped" '[ -z "$(cmds amb/Zed.cs)" ] && map_tests amb/Zed.cs | jq -r ".unmapped[0].reason" | grep -q "equally close"'
+mkfile near/a/Y.cs; mkcs near/a/tests/YTests.cs YTests; mkfile near/a/tests/T.csproj; mkcs far/b/YTests.cs YTests; mkfile far/b/T.csproj
+t "dotnet: the closest same-named test wins" '[ "$(cmds near/a/Y.cs)" = "dotnet test near/a/tests/T.csproj --filter ${SQ}FullyQualifiedName~YTests.${SQ}" ]'
+# solution files count when no project sits above the test
+mkfile sl/App.sln; mkfile sl/src/Wid.cs; mkcs sl/tests/WidTests.cs WidTests; mkfile sx/App.slnx; mkfile sx/Gad.cs; mkcs sx/GadTests.cs GadTests
+t "dotnet: .sln marker"                   '[ "$(cmds sl/src/Wid.cs | cut -d" " -f3)" = "sl/App.sln" ]'
+t "dotnet: .slnx marker"                  '[ "$(cmds sx/Gad.cs | cut -d" " -f3)" = "sx/App.slnx" ]'
+# pytest
+mkfile py/pyproject.toml; mkfile py/pkg/foo.py; mkfile py/tests/test_foo.py; mkfile py/pkg/bar.py; mkfile py/tests/baz_test.py
+t "pytest: source -> test_<name>.py"      '[ "$(cmds py/pkg/foo.py)" = "python3 -m pytest py/tests/test_foo.py" ]'
+t "pytest: *_test.py maps to itself"      '[ "$(cmds py/tests/baz_test.py)" = "python3 -m pytest py/tests/baz_test.py" ]'
+t "pytest: no test -> unmapped"           '[ -z "$(cmds py/pkg/bar.py)" ] && [ "$(unm py/pkg/bar.py)" = "py/pkg/bar.py" ]'
+mkfile 'py/pkg/a$(x).py'; mkfile 'py/tests/test_a$(x).py'
+t "pytest: \$() in a file name is quoted"  '[ "$(cmds "py/pkg/a\$(x).py")" = "python3 -m pytest '"'"'py/tests/test_a\$(x).py'"'"'" ]'
+mkfile -x/pyproject.toml; mkfile -x/m.py; mkfile -x/test_m.py
+t "path starting with - gets ./ and needs --" '[ "$(map_tests -- -x/m.py | jq -r ".commands[0].cmd")" = "python3 -m pytest ./-x/test_m.py" ]'
+t "path starting with - without -- is an option error" '! map_tests -x/m.py >/dev/null 2>&1'
+# mixed repo: each file gets its own runner
+t "mixed repo: one command per file"      '[ "$(cmds libs/demo/src/a.ts py/pkg/foo.py v/m.ts | wc -l | tr -d " ")" = 3 ]'
+# never widen
+ALL="$(map_tests libs/demo/src/a.ts libs/demo/src/b.ts v/m.ts j/k.js dn/src/FooService.cs dn/src/ProtestService.cs py/pkg/foo.py py/pkg/bar.py README.md)"
+# Every emitted command must match one narrow shape (one project + one file, or one filter); anything else fails.
+narrow() { grep -Evx '(pnpm|yarn|npx|bunx) nx test [^ ]+ -- [^ ]+\.[A-Za-z]+|(pnpm exec|yarn|npx|bunx) vitest run [^ ]+\.[A-Za-z]+ --no-coverage|(pnpm exec|yarn|npx|bunx) jest [^ ]+\.[A-Za-z]+|dotnet test [^ ]+\.(csproj|sln|slnx) --filter [^ ]+|python3 -m pytest [^ ]+\.py' >/dev/null && return 1; return 0; }
+for c in 'pnpm nx affected -t test' 'pnpm nx run-many -t test' 'pnpm run lint' 'dotnet test x.csproj' 'python3 -m pytest' 'python3 -m pytest tests' 'npx vitest run' 'pnpm exec vitest run --no-coverage' 'npm test' 'npx jest' 'pnpm nx test demo' 'yarn vitest run a.spec.ts --no-coverage && rm -rf x'; do
+  t "narrow() rejects: $c"                '! printf "%s\n" "$c" | narrow'
+done
+t "narrow() accepts a real command"       'printf "%s\n" "pnpm nx test demo -- libs/demo/src/a.spec.ts" | narrow'
+t "every emitted command is narrow"       '[ "$(printf "%s" "$ALL" | jq -r ".commands[].cmd" | wc -l | tr -d " ")" -ge 5 ] && printf "%s" "$ALL" | jq -r ".commands[].cmd" | narrow'
+t "unmapped files carry no command"       '[ "$(printf "%s" "$ALL" | jq "[.unmapped[] | has(\"cmd\")] | any")" = false ]'
+# explicit paths must stay under the root
+t "path outside the root (../) -> unmapped" '[ -z "$(cmds ../outside.py)" ] && [ "$(unm ../outside.py)" = "../outside.py" ] && map_tests ../outside.py | jq -r ".unmapped[0].reason" | grep -q "outside the root"'
+t "absolute path outside the root -> unmapped" '[ -z "$(cmds /etc/hosts.py)" ] && map_tests /etc/hosts.py | jq -r ".unmapped[0].reason" | grep -q "outside the root"'
+t "absolute path inside the root still maps" '[ "$(cmds "$R/py/pkg/foo.py")" = "python3 -m pytest py/tests/test_foo.py" ]'
+t "sneaky a/../../x -> unmapped"          '[ -z "$(cmds py/../../x.py)" ]'
+# --from-git: changed + untracked, in a repo path with spaces
+G="$W/ta git"; mkdir -p "$G"; git -C "$G" init -q
+mkdir -p "$G/src"; echo a > "$G/src/a.py"; echo '[tool]' > "$G/pyproject.toml"; echo t > "$G/test_a.py"
+git -C "$G" add -A; git -C "$G" -c user.name=t -c user.email=t@example.com commit -qm init
+echo b >> "$G/src/a.py"; echo n > "$G/test_new.py"
+t "--from-git: modified + untracked"      '[ "$(cd "$G" && python3 -I "$MAP_TESTS" --from-git | jq -r ".commands[].cmd" | sort | tr "\n" ";")" = "python3 -m pytest test_a.py;python3 -m pytest test_new.py;" ]'
+mkdir -p "$G/pkg"; echo '[tool]' > "$G/pkg/pyproject.toml"; echo a > "$G/pkg/ação.py"; echo t > "$G/pkg/test_ação.py"
+t "--from-git: non-ASCII names are not mangled" '[ "$(cd "$G" && python3 -I "$MAP_TESTS" --from-git | jq -r ".commands[].cmd" | grep -c "test_ação.py")" = 1 ] && ! (cd "$G" && python3 -I "$MAP_TESTS" --from-git) | grep -q "deleted or missing"'
+t "--from-git from a subdir uses the repo top" '[ "$(cd "$G/pkg" && python3 -I "$MAP_TESTS" --from-git | jq -r ".commands | length")" = 3 ]'
+t "--from-git --root subdir uses the repo top" '[ "$(python3 -I "$MAP_TESTS" --from-git --root "$G/pkg" | jq -r ".commands | length")" = 3 ]'
+t "--from-git outside a repo exits 2"     '(cd "$W" && python3 -I "$MAP_TESTS" --from-git >/dev/null 2>&1; [ $? -eq 2 ])'
+t "needs paths or --from-git"             '! python3 -I "$MAP_TESTS" >/dev/null 2>&1'
+fi
+
+# --- findings (fix-finding) ----------------------------------------------------------------
+if run_section "findings"; then
+section "findings"
+FINDINGS_PY="$REPO/skills/fix-finding/scripts/findings.py"
+F="$W/fi dir"; mkdir -p "$F"
+findings_py() { python3 -I "$FINDINGS_PY" "$@"; }
+cat > "$F/r.md" <<'MD'
+# Review 001
+
+Intro text with a | pipe and a table below.
+
+| Item | Note |
+|------|------|
+| a | b |
+
+| Effort | # | Status | Criticality | Type | Finding | File:line |
+|--------|---|--------|-------------|------|---------|-----------|
+| S | #1 | Fixed | Critical | security | Open redirect in `a\|b` | src/A.cs:1 |
+| M | 2 |  | High | general bug | Null deref \| crash | src/B.cs:2 |
+| S | 3 | open | Medium | style/best practice | Dead code | src/C.cs:3 |
+| S | 4 | in progress | Low | performance | Slow loop | src/D.cs:4 |
+| S | 5 | fixed (no test: config only) | Low | style/best practice | Typo | src/E.cs:5 |
+| S | 6 |  wontfix  | Low | style/best practice | Naming | src/F.cs:6 |
+| S | 7 | Won't fix | Low | style/best practice | Naming 2 | src/G.cs:7 |
+| S | 8 | Done | Low | style/best practice | Done one | src/H.cs:8 |
+
+Trailing text | not a row.
+MD
+t "open ids: empty, open, in progress"   '[ "$(findings_py list-open "$F/r.md" --ids | jq -c .)" = "[\"2\",\"3\",\"4\"]" ]'
+t "columns found by header name"          '[ "$(findings_py list-open "$F/r.md" | jq -r ".[0] | [.id,.criticality,.type,.location,.effort] | join(\"/\")")" = "2/High/general bug/src/B.cs:2/M" ]'
+t "escaped pipe stays in the cell"        '[ "$(findings_py list-open "$F/r.md" | jq -r ".[0].finding")" = "Null deref \\| crash" ]'
+printf '%s\n' '| # | Criticality | Finding | Status |' '|---|---|---|---|' '| 1 | High | Pipe in `a|b` here |  |' '| 2 | Low | Stray ` tick | open |' '| 3 | Low | After | |' > "$F/bt.md"
+t "backticked pipe does not split"        '[ "$(findings_py list-open "$F/bt.md" | jq -r ".[0].finding")" = "Pipe in \`a|b\` here" ] && [ "$(findings_py list-open "$F/bt.md" | jq -r ".[0].status")" = "" ]'
+t "unbalanced backtick does not break the file" '[ "$(findings_py list-open "$F/bt.md" --ids | jq -c .)" = "[\"1\",\"2\",\"3\"]" ] && [ "$(findings_py list-open "$F/bt.md" | jq -r ".[1].status")" = open ]'
+t "other tables and text ignored"         '[ "$(findings_py list-open "$F/r.md" | jq length)" = 3 ]'
+t "all-resolved lists what is open"       '[ "$(findings_py all-resolved "$F/r.md")" = "open: 2 3 4" ]'
+cp "$F/r.md" "$F/w.md"
+findings_py set-status "$F/w.md" '#2' 'fixed (no test: example)'
+t "set-status changes exactly one line"   '[ "$(diff "$F/r.md" "$F/w.md" | grep -c "^>")" = 1 ] && grep -q "^| M | 2 | fixed (no test: example) | High" "$F/w.md"'
+t "set-status: row now closed"            '[ "$(findings_py list-open "$F/w.md" --ids | jq -c .)" = "[\"3\",\"4\"]" ]'
+findings_py set-status "$F/w.md" 3 'a|b'
+t "set-status escapes a pipe"             'grep -q "| a\\\\|b |" "$F/w.md"'
+# a symlinked review file stays a symlink and the target is updated
+mkdir -p "$F/real"; cp "$F/r.md" "$F/real/r.md"; ln -s real/r.md "$F/link.md"
+findings_py set-status "$F/link.md" 3 Fixed
+t "set-status writes through a symlink"   '[ -L "$F/link.md" ] && grep -q "^| S | 3 | Fixed |" "$F/real/r.md"'
+# CRLF kept
+sed 's/$/\r/' "$F/r.md" > "$F/crlf.md"; cp "$F/crlf.md" "$F/crlf2.md"
+findings_py set-status "$F/crlf2.md" 3 Fixed
+t "CRLF preserved"                        '[ "$(grep -c $"\r$" "$F/crlf2.md")" = "$(wc -l < "$F/crlf2.md" | tr -d " ")" ] && [ "$(diff "$F/crlf.md" "$F/crlf2.md" | grep -c "^>")" = 1 ]'
+# errors leave the file untouched
+sum0="$(cksum < "$F/r.md")"
+t "unknown id: error, file unchanged"     '! findings_py set-status "$F/r.md" 99 Fixed 2>/dev/null && [ "$(cksum < "$F/r.md")" = "$sum0" ]'
+sed 's/^| S | 3 |/| S | 2 |/' "$F/r.md" > "$F/dup.md"; sumd="$(cksum < "$F/dup.md")"
+t "duplicate ids: error, file unchanged"  '! findings_py set-status "$F/dup.md" 2 Fixed 2>/dev/null && ! findings_py list-open "$F/dup.md" >/dev/null 2>&1 && [ "$(cksum < "$F/dup.md")" = "$sumd" ]'
+printf '| # | Criticality | Finding |\n|---|---|---|\n| 1 | High | x |\n' > "$F/nostatus.md"
+printf '%s\n' '| # | Criticality | Finding | Status |' '|---|---|---|---|' '| 1 | High | a|b | open |' > "$F/extra.md"; sumx="$(cksum < "$F/extra.md")"
+t "extra cells (unescaped pipe): error, file unchanged" '! findings_py set-status "$F/extra.md" 1 Fixed 2>/dev/null && ! findings_py list-open "$F/extra.md" >/dev/null 2>&1 && [ "$(cksum < "$F/extra.md")" = "$sumx" ]'
+printf '%s\n' '| # | Criticality | Finding | Status |' '|---|---|---|---|' '| 1 | High | a | fixedup |' '| 2 | High | b | doneness |' '| 3 | High | c | wontfixed |' '| 4 | High | d | unfixed |' > "$F/prefix.md"
+t "closed means Status starts with the word (fixedup, doneness, wontfixed)" '[ "$(findings_py list-open "$F/prefix.md" --ids | jq -c .)" = "[\"4\"]" ]'
+t "missing Status column: error"          '! findings_py list-open "$F/nostatus.md" >/dev/null 2>&1'
+printf '| # | Criticality | Status |\n|---|---|---|\n' > "$F/empty.md"
+t "0 rows: empty list, not resolved"      '[ "$(findings_py list-open "$F/empty.md" | jq length)" = 0 ] && ! findings_py all-resolved "$F/empty.md" >/dev/null'
+printf '| # | Criticality | Status |\n|---|---|---|\n| 1 | High | Fixed |\n' > "$F/done.md"
+t "all closed: all-resolved exits 0"      'findings_py all-resolved "$F/done.md" >/dev/null'
+t "missing file: error"                   '! findings_py list-open "$F/none.md" >/dev/null 2>&1'
+t "bad usage exits 2"                     'findings_py >/dev/null 2>&1; [ $? -eq 2 ]'
+fi
+
+# --- ado-remote (ado-deliver) --------------------------------------------------------------
+if run_section "ado-remote"; then
+section "ado-remote"
+ADO_REMOTE_PY="$REPO/skills/ado-deliver/scripts/ado_remote.py"
+ado_remote() { python3 -I "$ADO_REMOTE_PY" "$@"; }
+WANT='{"org_url":"https://dev.azure.com/example-org","project":"Sample Project","repo":"demo-repo"}'
+for u in 'https://dev.azure.com/example-org/Sample%20Project/_git/demo-repo' \
+         'https://someone@dev.azure.com/example-org/Sample%20Project/_git/demo-repo/' \
+         'https://dev.azure.com/example-org/Sample%20Project/_git/demo-repo.git' \
+         'git@ssh.dev.azure.com:v3/example-org/Sample%20Project/demo-repo' \
+         'ssh://git@ssh.dev.azure.com:22/v3/example-org/Sample%20Project/demo-repo' \
+         'example-org@vs-ssh.visualstudio.com:v3/example-org/Sample Project/demo-repo' \
+         'https://example-org.visualstudio.com/Sample%20Project/_git/demo-repo' \
+         'https://example-org.visualstudio.com/DefaultCollection/Sample%20Project/_git/demo-repo'; do
+  t "parse $u" '[ "$(ado_remote parse "$u" | jq -cS .)" = "$(printf "%s" "$WANT" | jq -cS .)" ]'
+done
+t "project defaults to repo when URL has no project" '[ "$(ado_remote parse https://dev.azure.com/example-org/_git/demo-repo | jq -r .project)" = demo-repo ]'
+t "GitHub URL: exit 2, empty stdout"      '[ -z "$(ado_remote parse https://github.com/example/demo.git 2>/dev/null)" ] && ! ado_remote parse https://github.com/example/demo.git >/dev/null 2>&1'
+t "error hides credentials"               '! ado_remote parse https://user:secret@github.com/a/b 2>&1 | grep -q secret'
+t "garbage URL: exit 2"                   '! ado_remote parse "" >/dev/null 2>&1'
+t "non-ASCII project name parses"         '[ "$(ado_remote parse "https://dev.azure.com/example-org/Gest%C3%A3o/_git/demo-repo" | jq -r .project)" = "Gestão" ]'
+t "non-ASCII repo name parses"            '[ "$(ado_remote parse "git@ssh.dev.azure.com:v3/example-org/Sample%20Project/Café" | jq -r .repo)" = "Café" ]'
+# names reach shell arguments, so shell characters in a URL are refused
+for u in 'https://dev.azure.com/org$(id)/P/_git/r' 'https://dev.azure.com/o/P%3Bls/_git/r' 'https://dev.azure.com/o/P/_git/r%60x%60' \
+         'https://dev.azure.com/o/-P/_git/r' 'git@ssh.dev.azure.com:v3/o/P/r%20%26%20x'; do
+  t "parse refuses $u" '[ -z "$(ado_remote parse "$u" 2>/dev/null)" ] && ! ado_remote parse "$u" >/dev/null 2>&1'
+done
+# the SKILL feeds `git remote get-url origin` (the fetch URL) to parse; the push URL may differ and is not an Azure DevOps URL here
+GR="$W/ado repo"; mkdir -p "$GR"; git -C "$GR" init -q
+git -C "$GR" remote add origin 'https://dev.azure.com/example-org/Sample%20Project/_git/demo-repo'
+git -C "$GR" remote set-url --push origin "$W/bare.git"
+t "fetch URL of origin parses to the expected triple" '[ "$(ado_remote parse "$(git -C "$GR" remote get-url origin)" | jq -cS .)" = "$(printf "%s" "$WANT" | jq -cS .)" ]'
+t "push URL differs and is not parsed"    '[ "$(git -C "$GR" remote get-url --push origin)" = "$W/bare.git" ] && ! ado_remote parse "$(git -C "$GR" remote get-url --push origin)" >/dev/null 2>&1'
+# work item from branch
+for pair in 'fix/1234-login-bug:1234' 'feature/AB#12-x:12' 'feature/task-77-x:77' 'users/me/55:55' 'bug_9_crash:9' \
+            'fix/2045-login:2045' 'fix/1234-bump-to-1.2:1234' 'release/2024/wi-77:77' 'fix/#2024-x:2024' 'feature/12-update-2024-01:12'; do
+  t "wi-from-branch ${pair%%:*}"          '[ "$(ado_remote wi-from-branch "${pair%%:*}")" = "${pair##*:}" ]'
+done
+for b in main release/2024-01-15 release/2024-01 v1.2.3 release/1.2 hotfix/20240115 feature/login release/2024 2.0-beta us-2fa my-bug2fa; do
+  t "wi-from-branch ignores $b"           '! ado_remote wi-from-branch "$b" >/dev/null && [ -z "$(ado_remote wi-from-branch "$b")" ]'
+done
+# SKILL step order: nothing remote is written before the one confirmation, and git runs at the repo root
+SK="$REPO/skills/ado-deliver/SKILL.md"
+line() { grep -n "$1" "$SK" | head -1 | cut -d: -f1; }
+t "work item is created after the confirmation" '[ -n "$(line "Confirm once")" ] && [ -n "$(line "az boards work-item create")" ] && [ "$(line "Confirm once")" -lt "$(line "az boards work-item create")" ]'
+t "confirmation names the work item to create" 'grep -A1 "Confirm once" "$SK" | grep -q "work item"'
+t "repo root before the prepare-pr check" '[ -n "$(line "git rev-parse --show-toplevel")" ] && [ "$(line "git rev-parse --show-toplevel")" -lt "$(line ".claude/skills/prepare-pr")" ]'
+# work item from commit text on stdin
+t "wi-from-commits finds #N"              '[ "$(printf "fix: #88 thing\n\nbody\n" | ado_remote wi-from-commits)" = 88 ]'
+t "wi-from-commits ignores html entities and words" '! printf "a &#39; b\nissue 12\nabc#5\n" | ado_remote wi-from-commits >/dev/null'
+# id and type reach shell arguments: validated, not trusted
+t "wi-id accepts digits and #"            '[ "$(ado_remote wi-id "#4321")" = 4321 ] && [ "$(ado_remote wi-id 7)" = 7 ]'
+for v in '' 'abc' '12;ls' '$(id)' '12345678' '1 2'; do t "wi-id rejects '$v'" '! ado_remote wi-id "$v" >/dev/null 2>&1'; done
+t "wi-type accepts a known type"          '[ "$(ado_remote wi-type "User Story")" = "User Story" ]'
+for v in 'Task; ls' '$(id)' 'task' ''; do t "wi-type rejects '$v'" '! ado_remote wi-type "$v" >/dev/null 2>&1'; done
+# branch and commit names
+t "slug"                                  '[ "$(ado_remote slug fix "Handle Null User!")" = "fix/handle-null-user" ]'
+t "slug is capped near 40 chars"          '[ "$(ado_remote slug feat "a very long description of the sample change that goes on and on" | wc -c)" -le 46 ]'
+t "slug keeps a word that ends exactly at 40 chars" '[ "$(ado_remote slug fix "aaaaaaaaaa bbbbbbbbbb cccccccccc ddddddd eeee")" = "fix/aaaaaaaaaa-bbbbbbbbbb-cccccccccc-ddddddd" ]'
+t "slug drops only a partial word"        '[ "$(ado_remote slug fix "aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd")" = "fix/aaaaaaaaaa-bbbbbbbbbb-cccccccccc" ]'
+t "slug rejects a bad type"               '! ado_remote slug nope x >/dev/null 2>&1'
+t "slug rejects empty text"               '! ado_remote slug fix "!!!" >/dev/null 2>&1'
+t "commit-msg full"                       '[ "$(ado_remote commit-msg feat api 42 "add thing")" = "feat(api): #42 add thing" ]'
+t "commit-msg without scope and wi"       '[ "$(ado_remote commit-msg docs "" "" "update notes")" = "docs: update notes" ]'
+t "commit-msg accepts #42"                '[ "$(ado_remote commit-msg fix core "#42" "x")" = "fix(core): #42 x" ]'
+t "commit-msg keeps \$ and backticks verbatim" '[ "$(ado_remote commit-msg fix core 42 '"'"'use $(x) and `y`'"'"')" = '"'"'fix(core): #42 use $(x) and `y`'"'"' ]'
+t "commit-msg rejects bad scope"          '! ado_remote commit-msg fix "a b" 42 x >/dev/null 2>&1'
+t "commit-msg rejects bad type"           '! ado_remote commit-msg feature api 42 x >/dev/null 2>&1'
+t "commit-msg rejects multi-line"         '! ado_remote commit-msg fix api 42 "$(printf "a\nb")" >/dev/null 2>&1'
+t "commit-msg rejects bad wi"             '! ado_remote commit-msg fix api abc x >/dev/null 2>&1'
+t "usage exits 2"                         'ado_remote >/dev/null 2>&1; [ $? -eq 2 ]'
+fi
+
+# --- runner (this script's section filter) -------------------------------------------------
+if run_section "runner"; then
+section "runner"
+"$REPO/tools/test.sh" no-such-section >/dev/null 2>"$W/runner.err"; rc=$?
+t "unknown section exits 2 and names it"  '[ $rc -eq 2 ] && grep -q "unknown section .no-such-section." "$W/runner.err"'
+"$REPO/tools/test.sh" ado-remote findings >"$W/runner.out" 2>&1
+t "named sections run only their checks"  'grep -qx "ado-remote" "$W/runner.out" && grep -qx "findings" "$W/runner.out" && ! grep -Eqx "guard.sh|install.sh|test-affected|runner" "$W/runner.out"'
+t "named sections still pass"             'grep -q "fail=0" "$W/runner.out"'
+fi
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

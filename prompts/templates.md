@@ -24,6 +24,8 @@ Out of scope: <what not to touch>.
 
 ## 2. Fix a review finding (test first)
 
+Shortcut: `/fix-finding <ids> [review file]` does this and updates Status.
+
 ```text
 Fix finding #<n> from <review file>: <one line>.
 1. Write the failing test in <test file>; run it and show it red.
@@ -41,6 +43,8 @@ If you'd need to run something with side effects, ask first.
 ```
 
 ## 4. Commit, then PR with a work item
+
+Shortcut: `/ado-deliver [work item id | new]` runs this for Azure DevOps and still asks before pushing.
 
 ```text
 Commit <files> as `<type>(<scope>): #<wi> <message>` on branch <type>/<desc>.

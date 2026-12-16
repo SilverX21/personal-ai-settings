@@ -52,4 +52,4 @@ Security review **and** code review before calling the work done — format in
 `code-review.md`. Report findings. Don't silently fix things outside the
 scope of the change.
 
-Then hand off per `collaboration.md`. Don't commit.
+Then hand off per `collaboration.md`.
