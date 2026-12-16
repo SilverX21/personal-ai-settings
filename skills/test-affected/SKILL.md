@@ -19,9 +19,10 @@ $ARGUMENTS
    python3 -I "${CLAUDE_SKILL_DIR}/scripts/map_tests.py" --from-git
    ```
 
-   With files, pass them after `--` instead of `--from-git`, each in single quotes (a `'` inside is written `'\''`), because they come from the user: `map_tests.py -- 'src/a.ts' 'src/b.ts'`. The output is JSON: `commands` (each with `file` and `cmd`) and `unmapped` (each with `file` and `reason`).
+   With files, pass them after `--` instead of `--from-git`, each in single quotes (a `'` inside is written `'\''`), because they come from the user: `map_tests.py -- 'src/a.ts' 'src/b.ts'`. The output is JSON: `commands` (each with `file` and `cmd`) `unmapped` (each with `file` and `reason`) and `skipped` (deleted files and files that are not code, each with `file` and `reason`).
 2. Show the user the `commands` list before running anything.
 3. If `unmapped` is not empty, list each file with its reason. Say plainly "no test found for <file>". **Never widen the run** to cover it: no workspace-wide, project-wide or `affected` command, no unfiltered `dotnet test`, `pytest`, `vitest run` or `jest`. Offer to write the missing test instead.
+   Do not list `skipped` files: a deleted file or a `.md` has nothing to test, so they are skipped silently.
 4. If `commands` is empty, stop here: nothing was run, and say so.
 5. Run each command on its own, one at a time. Keep only failures and the summary line from the output.
 6. A run that executed zero tests is not a pass: if the summary says no tests ran or matched, report "no test ran for <file>" and treat the file as unmapped.

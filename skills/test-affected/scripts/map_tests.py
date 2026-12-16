@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Map changed files to the narrowest test command for each.
 
-Reads the file tree (and, with --from-git, asks git which files changed); prints JSON {"commands": [...], "unmapped": [...]}.
+Reads the file tree (and, with --from-git, asks git which files changed); prints JSON {"commands": [...], "unmapped": [...], "skipped": [...]}.
 Never emits a project-wide or workspace-wide command: a file with no test of its
-own goes to "unmapped" and the caller must say so, not widen the run.
+own goes to "unmapped" and the caller must say so, not widen the run. A deleted
+file or one that is not code has nothing to test, so it goes to "skipped" and is not reported.
 
   map_tests.py --from-git [--root DIR]
   map_tests.py [--root DIR] [--] PATH [PATH...]
@@ -17,6 +18,8 @@ import shlex
 import subprocess
 import sys
 
+# Reasons that mean "nothing to test here", as opposed to "a test is missing".
+NOT_TESTABLE = ("deleted or missing", "not a code file")
 SKIP_DIRS = {".git", "node_modules", "bin", "obj", ".venv", "venv", "__pycache__", "dist"}
 JS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 JS_TEST = re.compile(r"\.(spec|test)\.[cm]?[jt]sx?$")
@@ -248,7 +251,7 @@ def main(argv):
         root = top.stdout.strip()
     root = os.path.abspath(root)
     files = git_files(root) if a.from_git else a.paths
-    commands, unmapped, seen = [], [], set()
+    commands, unmapped, skipped, seen = [], [], [], set()
     for f in dict.fromkeys(files):
         r = os.path.relpath(os.path.abspath(os.path.join(root, f)), root)  # joins relative paths, keeps absolute ones
         if r == ".." or r.startswith(".." + os.sep):
@@ -256,11 +259,11 @@ def main(argv):
             continue
         cmd, why = map_file(root, r)
         if cmd is None:
-            unmapped.append({"file": f, "reason": why})
+            (skipped if why in NOT_TESTABLE else unmapped).append({"file": f, "reason": why})
         elif cmd not in seen:
             seen.add(cmd)
             commands.append({"file": f, "cmd": cmd})
-    json.dump({"commands": commands, "unmapped": unmapped}, sys.stdout, indent=2)
+    json.dump({"commands": commands, "unmapped": unmapped, "skipped": skipped}, sys.stdout, indent=2)
     print()
     return 0
 

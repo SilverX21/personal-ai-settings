@@ -413,8 +413,12 @@ mkfile libs/demo/src/a.ts; mkfile libs/demo/src/a.spec.ts; mkfile libs/demo/src/
 t "nx: source -> its spec, one project"   '[ "$(cmds libs/demo/src/a.ts)" = "pnpm nx test demo -- libs/demo/src/a.spec.ts" ]'
 t "nx: spec maps to itself"               '[ "$(cmds libs/demo/src/a.spec.ts)" = "pnpm nx test demo -- libs/demo/src/a.spec.ts" ]'
 t "nx: no spec -> unmapped, no command"   '[ -z "$(cmds libs/demo/src/b.ts)" ] && [ "$(unm libs/demo/src/b.ts)" = "libs/demo/src/b.ts" ]'
-t "md file -> unmapped"                   '[ -z "$(cmds README.md)" ] && [ "$(unm README.md)" = "README.md" ]'
-t "deleted file -> unmapped"              '[ -z "$(cmds libs/demo/src/gone.ts)" ] && [ "$(unm libs/demo/src/gone.ts)" = "libs/demo/src/gone.ts" ]'
+skp()  { map_tests "$@" | jq -r '.skipped[].file'; }
+t "md file -> skipped, not unmapped"      '[ -z "$(cmds README.md)" ] && [ -z "$(unm README.md)" ] && [ "$(skp README.md)" = "README.md" ]'
+t "deleted file -> skipped, not unmapped" '[ -z "$(cmds libs/demo/src/gone.ts)" ] && [ -z "$(unm libs/demo/src/gone.ts)" ] && [ "$(skp libs/demo/src/gone.ts)" = "libs/demo/src/gone.ts" ]'
+t "skipped entries carry a reason"        'map_tests README.md libs/demo/src/gone.ts | jq -e "[.skipped[].reason | length > 0] | all" >/dev/null'
+t "code with no test stays unmapped, not skipped" '[ -z "$(skp libs/demo/src/b.ts)" ] && [ "$(unm libs/demo/src/b.ts)" = "libs/demo/src/b.ts" ]'
+t "SKILL.md says skipped files are not reported" 'grep -q "skipped" "$REPO/skills/test-affected/SKILL.md"'
 t "dedupes the same command"              '[ "$(cmds libs/demo/src/a.ts libs/demo/src/a.spec.ts | wc -l | tr -d " ")" = 1 ]'
 mkfile libs/pkg/project.json '{}'; mkfile libs/pkg/package.json '{"name":"@demo/pkg"}'; mkfile libs/pkg/x.test.ts; mkfile libs/pkg/x.ts
 t "nx: name falls back to package.json"   '[ "$(cmds libs/pkg/x.ts)" = "pnpm nx test @demo/pkg -- libs/pkg/x.test.ts" ]'
