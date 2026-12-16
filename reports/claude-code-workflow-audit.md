@@ -439,11 +439,11 @@ Docs: have Claude interview you and write `SPEC.md`, then build in a **new** ses
 
 ### 8.3 ✅ Parallel work with worktrees
 
-> **Done** (2026-12-16): IoT `.worktreeinclude` copies the local Claude setup into each worktree Claude creates: `/CLAUDE.md`, `/.claude/settings.json`, `/.claude/settings.local.json`, `/.claude/rules/**`, `/.claude/skills/**`, `/.claude/scripts/**`. It's local only (in `.git/info/exclude`), like the files it copies. Checked with two throwaway worktrees.
+> **Done** (2026-12-16): IoT `.worktreeinclude` copies the local Claude setup into each worktree Claude creates: `/CLAUDE.md`, `/.claude/settings.json`, `/.claude/settings.local.json`, `/.claude/rules/**`, `/.claude/skills/**`, `/.claude/scripts/**`, `/.env`. It's local only (in `.git/info/exclude`), like the files it copies. Checked with three throwaway worktrees; the last one matched the main checkout in full.
 > - Patterns are anchored with `/`: a bare `CLAUDE.md` also matched `.claude/tmp/backup-*/CLAUDE.md`.
 > - `.claude/` isn't listed whole, because worktrees live in `.claude/worktrees/` and would get copied into each other.
-> - Symlinks aren't copied: `.claude/skills/pr` (a link to `.agents/skills/pr`) is missing in worktrees.
-> - `.env` is left out, so a worktree can't run the app until you copy it. Add `/.env` to the file if you want it.
+> - Symlinks aren't copied. `.claude/skills/pr` was the only one (a link to `.agents/skills/pr`), so it's now a real copy like the other skills (2026-12-16). If you update `.agents/skills/pr`, copy it over again.
+> - `/.env` added 2026-12-16 so a worktree can run the app. Gitignored files don't count as changes when a worktree is removed, so edits to a worktree's `.env` are lost: copy them back first.
 
 `claude -w <task>` per independent task (you already have `.claude/worktrees` in IoT). Add needed gitignored files
 (`.env`) to `.worktreeinclude`. Use `/batch` for mechanical repo-wide changes.
