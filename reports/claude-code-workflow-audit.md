@@ -17,8 +17,6 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 
 | Item | What's left |
 |---|---|
-| 1.4 | Rename IoT `.claude/skills/security-review` (step 3) |
-| 2.3 | Add `# Compact instructions` to IoT `CLAUDE.md` |
 | 4.4 | Archive unused agents (14 still linked) |
 | 4.5 | Drop the extra style layers: `caveman` and `i-have-adhd` are still enabled |
 | 4.6 | Trim big tool outputs (no hook yet) |
@@ -98,9 +96,9 @@ Alt: `/config` → *Project instructions* → `claude-md-and-agents-md` loads bo
 - **Fix:** add `"cleanupPeriodDays": 180` to `~/.claude/settings.json`. Lets `/insights`, `/usage` and audits like
   this one see the full half-year.
 
-### 1.4 🟡 Custom `/plan` shadows the built-in `/plan`
+### 1.4 ✅ Custom `/plan` shadows the built-in `/plan`
 
-> **Partly done:** `~/.claude/commands/plan.md` deleted. Step 2 ⛔ won't do (decided 2026-12-16): `code-review` is Matt Pocock's upstream skill (`~/.agents/.skill-lock.json`), shared with Grok and Junie and called by name from his `implement`, `implement-spec`, `ask-matt` and `tdd` skills, so it keeps its name. Step 3 still open.
+> **Done:** `~/.claude/commands/plan.md` deleted. Step 2 ⛔ won't do (decided 2026-12-16): `code-review` is Matt Pocock's upstream skill (`~/.agents/.skill-lock.json`), shared with Grok and Junie and called by name from his `implement`, `implement-spec`, `ask-matt` and `tdd` skills, so it keeps its name. Step 3 done (2026-12-16): IoT `.claude/skills/security-review` → `iot-security-review` (folder and `name:`), with the local `CLAUDE.md` and `.claude/skills/prepare-pr` updated and a note in `CLAUDE.md` mapping the `security-review` named in `AGENTS.md` and repo docs to it. Local only: `.claude/` and `CLAUDE.md` are gitignored; the team's `.github/skills/security-review` is unchanged. The local copy was then rebuilt from the team's current version (2026-12-16), since the old one pointed at a missing `.github/rules/` folder; only `name:` differs now.
 
 - **Finding:** `~/.claude/commands/plan.md` defines `/plan`. Built-in `/plan [description]` enters plan mode.
   You also have `plan-master` (same content). Same story for skills named `code-review` and `security-review`
@@ -162,9 +160,9 @@ Docs: *"`/clear` plus one new prompt that folds in what you learned works better
 Your `/clear` count (145) is good. Add the rule: after 2 misses, `/clear` + rewritten prompt.
 Alt: **Esc Esc** (empty input) → `/rewind` → "Restore code and conversation" to the last good point.
 
-### 2.3 🟡 Watch session size
+### 2.3 🔁 Watch session size
 
-> **Open:** step 3 (`# Compact instructions` in IoT `CLAUDE.md`). The rest is habit.
+> **Done (files):** step 3 done 2026-12-16: IoT `CLAUDE.md` (local, gitignored) ends with a `# Compact instructions` section: keep work item id, branch, goal, files changed, failing tests, decisions and gate status; drop file dumps and logs. The rest is habit.
 
 - **Finding:** peak context per session p50 61k, **p90 230k, max 739k**; 21 sessions over 200k.
   Every turn re-sends the whole conversation. Long mixed sessions lower adherence.
