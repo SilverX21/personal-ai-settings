@@ -39,10 +39,10 @@ for a in "$@"; do
 done
 ARGS=" $* "
 run_section() { [ -z "${ARGS// /}" ] || case "$ARGS" in *" $1 "*) ;; *) return 1 ;; esac; }
+begin() { run_section "$1" && section "$1"; }  # run the section if selected, and print its name
 
 # --- guard.sh -----------------------------------------------------------------------------
-if run_section "guard.sh"; then
-section "guard.sh"
+if begin "guard.sh"; then
 decision() { # <cwd> <tool> <input-key> <value> -> deny | ask | allow
   local d
   d="$(jq -n --arg c "$1" --arg t "$2" --arg k "$3" --arg v "$4" \
@@ -334,8 +334,7 @@ gb ask  'dotnet ef database update --connection "Host=x.rds.amazonaws.com"'
 fi
 
 # --- claude-agent.py ----------------------------------------------------------------------
-if run_section "claude-agent.py"; then
-section "claude-agent.py"
+if begin "claude-agent.py"; then
 C="$W/conv"; mkdir -p "$C/in" "$C/out"
 agent() { printf -- '---\nname: %s\nmodel: %s\ntools: %s\n---\nbody\n' "$2" "$3" "$4" > "$C/in/$1.md"; }
 agent copilot  a '["Claude Sonnet 5.5 (anthropic)", "GPT-6.2 Sol (copilot)", "Gemini 4 Neon (copilot)", "Gemini 4 Neon (gemini)"]' '[vscode, execute, read, search]'
@@ -355,8 +354,7 @@ t "Claude-format agent (mcp__) not written" '! [ -e "$C/out/claude.md" ]'
 fi
 
 # --- install.sh ---------------------------------------------------------------------------
-if run_section "install.sh"; then
-section "install.sh"
+if begin "install.sh"; then
 R="$W/repo"; export CLAUDE_CONFIG_DIR="$W/claude"; A="$CLAUDE_CONFIG_DIR/agents"
 rsync -a --exclude .git --exclude graphify-out --exclude .build "$REPO/" "$R/"
 printf -- '---\nname: zz-test\ndescription: test\nrequires: plan-explorer, '\''plan-code'\'' # installed together\n---\nbody\n' \
@@ -387,8 +385,11 @@ cd "$W"
 fi
 
 # --- validate_skill.py --------------------------------------------------------------------
-if run_section "validate_skill.py"; then
-section "validate_skill.py"
+if begin "validate_skill.py"; then
+for sk in test-affected fix-finding ado-deliver; do
+  t "$sk validates (tools/validate_skills.py)" 'python3 -I "$REPO/tools/validate_skills.py" "$REPO/skills/$sk" >"$W/v.out" 2>&1 || { cat "$W/v.out"; false; }'
+done
+t "validate_skills.py rejects a bad skill" 'mkdir -p "$W/bad skill" && printf "%s\n" "---" "name: other" "---" "run \`\${CLAUDE_SKILL_DIR}/scripts/nope.py\`" > "$W/bad skill/SKILL.md" && ! python3 -I "$REPO/tools/validate_skills.py" "$W/bad skill" >/dev/null 2>&1'
 for v in "$REPO"/skills/*/scripts/validate_skill.py; do
   s="$(basename "$(dirname "$(dirname "$v")")")"
   t "$s validates" 'python3 -I "$v" >"$W/v.out" 2>&1 || { cat "$W/v.out"; false; }'
@@ -396,8 +397,7 @@ done
 fi
 
 # --- test-affected -------------------------------------------------------------------------
-if run_section "test-affected"; then
-section "test-affected"
+if begin "test-affected"; then
 MAP_TESTS="$REPO/skills/test-affected/scripts/map_tests.py"
 R="$W/ta root"; mkdir -p "$R"
 mkfile() { mkdir -p "$R/$(dirname -- "$1")"; printf '%s\n' "${2:-x}" > "$R/$1"; }
@@ -421,6 +421,9 @@ t "nx: name falls back to package.json"   '[ "$(cmds libs/pkg/x.ts)" = "pnpm nx 
 # vitest / jest, other package managers, __tests__
 mkfile v/vitest.config.ts; mkfile v/yarn.lock; mkfile v/m.ts; mkfile v/m.spec.ts
 t "vitest + yarn.lock"                    '[ "$(cmds v/m.ts)" = "yarn vitest run v/m.spec.ts --no-coverage" ]'
+# a vitest config nearer the file must not beat the Nx project that owns it
+mkfile libs/demo/src/deep/vitest.config.ts; mkfile libs/demo/src/deep/d.ts; mkfile libs/demo/src/deep/d.spec.ts
+t "nx project beats a nearer vitest config" '[ "$(cmds libs/demo/src/deep/d.ts)" = "pnpm nx test demo -- libs/demo/src/deep/d.spec.ts" ]'
 mkfile j/package.json '{"jest":{}}'; mkfile j/package-lock.json; mkfile j/__tests__/k.test.js; mkfile j/k.js
 t "jest key + __tests__ + npm"            '[ "$(cmds j/k.js)" = "npx jest j/__tests__/k.test.js" ]'
 mkfile bare/app.ts; mkfile bare/app.spec.ts
@@ -492,13 +495,17 @@ mkdir -p "$G/pkg"; echo '[tool]' > "$G/pkg/pyproject.toml"; echo a > "$G/pkg/aç
 t "--from-git: non-ASCII names are not mangled" '[ "$(cd "$G" && python3 -I "$MAP_TESTS" --from-git | jq -r ".commands[].cmd" | grep -c "test_ação.py")" = 1 ] && ! (cd "$G" && python3 -I "$MAP_TESTS" --from-git) | grep -q "deleted or missing"'
 t "--from-git from a subdir uses the repo top" '[ "$(cd "$G/pkg" && python3 -I "$MAP_TESTS" --from-git | jq -r ".commands | length")" = 3 ]'
 t "--from-git --root subdir uses the repo top" '[ "$(python3 -I "$MAP_TESTS" --from-git --root "$G/pkg" | jq -r ".commands | length")" = 3 ]'
+# a repo with no commit yet: staged and unstaged edits of indexed files both show up
+N="$W/no head"; mkdir -p "$N"; git -C "$N" init -q
+printf '[tool.pytest]\n' > "$N/pyproject.toml"; printf 'x\n' > "$N/a.py"; printf 'x\n' > "$N/test_a.py"
+git -C "$N" add -A; printf 'y\n' >> "$N/a.py"
+t "--from-git without HEAD maps indexed files" '[ "$(cd "$N" && python3 -I "$MAP_TESTS" --from-git | jq -r ".commands[].cmd")" = "python3 -m pytest test_a.py" ]'
 t "--from-git outside a repo exits 2"     '(cd "$W" && python3 -I "$MAP_TESTS" --from-git >/dev/null 2>&1; [ $? -eq 2 ])'
 t "needs paths or --from-git"             '! python3 -I "$MAP_TESTS" >/dev/null 2>&1'
 fi
 
 # --- findings (fix-finding) ----------------------------------------------------------------
-if run_section "findings"; then
-section "findings"
+if begin "findings"; then
 FINDINGS_PY="$REPO/skills/fix-finding/scripts/findings.py"
 F="$W/fi dir"; mkdir -p "$F"
 findings_py() { python3 -I "$FINDINGS_PY" "$@"; }
@@ -566,8 +573,7 @@ t "bad usage exits 2"                     'findings_py >/dev/null 2>&1; [ $? -eq
 fi
 
 # --- ado-remote (ado-deliver) --------------------------------------------------------------
-if run_section "ado-remote"; then
-section "ado-remote"
+if begin "ado-remote"; then
 ADO_REMOTE_PY="$REPO/skills/ado-deliver/scripts/ado_remote.py"
 ado_remote() { python3 -I "$ADO_REMOTE_PY" "$@"; }
 WANT='{"org_url":"https://dev.azure.com/example-org","project":"Sample Project","repo":"demo-repo"}'
@@ -636,11 +642,11 @@ t "commit-msg rejects bad type"           '! ado_remote commit-msg feature api 4
 t "commit-msg rejects multi-line"         '! ado_remote commit-msg fix api 42 "$(printf "a\nb")" >/dev/null 2>&1'
 t "commit-msg rejects bad wi"             '! ado_remote commit-msg fix api abc x >/dev/null 2>&1'
 t "usage exits 2"                         'ado_remote >/dev/null 2>&1; [ $? -eq 2 ]'
+t "allowed-tools never pre-approves git commit" '! sed -n "/^allowed-tools:/p" "$REPO/skills/ado-deliver/SKILL.md" | grep -q "git commit"'
 fi
 
 # --- runner (this script's section filter) -------------------------------------------------
-if run_section "runner"; then
-section "runner"
+if begin "runner"; then
 "$REPO/tools/test.sh" no-such-section >/dev/null 2>"$W/runner.err"; rc=$?
 t "unknown section exits 2 and names it"  '[ $rc -eq 2 ] && grep -q "unknown section .no-such-section." "$W/runner.err"'
 "$REPO/tools/test.sh" ado-remote findings >"$W/runner.out" 2>&1

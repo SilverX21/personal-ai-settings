@@ -128,34 +128,34 @@ def commit_msg(t, scope, wi, msg):
     return f"{head}: #{wi} {msg}" if wi else f"{head}: {msg}"
 
 
+def say(value):
+    print(value)
+    return 0
+
+
+def first_hit(wi):
+    if wi:
+        print(wi)
+    return 0 if wi else 1
+
+
+# command -> (argument count after the command, handler returning the exit code)
+COMMANDS = {
+    "parse": (1, lambda a: (json.dump(parse(a[0]), sys.stdout), print(), 0)[2]),
+    "wi-from-branch": (1, lambda a: first_hit(wi_from_branch(a[0]))),
+    "wi-from-commits": (0, lambda a: first_hit(wi_from_commits(sys.stdin.read()))),
+    "wi-id": (1, lambda a: say(wi_id(a[0]))),
+    "wi-type": (1, lambda a: say(wi_type(a[0]))),
+    "slug": (2, lambda a: say(slug(*a))),
+    "commit-msg": (4, lambda a: say(commit_msg(*a))),
+}
+
+
 def main(a):
     try:
-        if len(a) == 2 and a[0] == "parse":
-            json.dump(parse(a[1]), sys.stdout)
-            print()
-            return 0
-        if len(a) == 2 and a[0] == "wi-from-branch":
-            wi = wi_from_branch(a[1])
-            if wi:
-                print(wi)
-            return 0 if wi else 1
-        if len(a) == 1 and a[0] == "wi-from-commits":
-            wi = wi_from_commits(sys.stdin.read())
-            if wi:
-                print(wi)
-            return 0 if wi else 1
-        if len(a) == 2 and a[0] == "wi-id":
-            print(wi_id(a[1]))
-            return 0
-        if len(a) == 2 and a[0] == "wi-type":
-            print(wi_type(a[1]))
-            return 0
-        if len(a) == 3 and a[0] == "slug":
-            print(slug(a[1], a[2]))
-            return 0
-        if len(a) == 5 and a[0] == "commit-msg":
-            print(commit_msg(*a[1:]))
-            return 0
+        spec = COMMANDS.get(a[0]) if a else None
+        if spec and len(a) - 1 == spec[0]:
+            return spec[1](a[1:])
         print(__doc__, file=sys.stderr)
         return 2
     except Err as e:

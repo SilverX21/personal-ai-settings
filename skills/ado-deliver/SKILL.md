@@ -3,7 +3,7 @@ name: ado-deliver
 description: Commit staged changes to an Azure DevOps repo with a linked work item, push, and open a pull request. Use only when the user types /ado-deliver.
 argument-hint: [work-item id | new] [--type <work item type>]
 disable-model-invocation: true
-allowed-tools: Bash(az account show*) Bash(az extension show *) Bash(az repos show *) Bash(az boards work-item show *) Bash(git checkout -b *) Bash(git commit -F - <<*)
+allowed-tools: Bash(az account show*) Bash(az extension show *) Bash(az repos show *) Bash(az boards work-item show *) Bash(git checkout -b *)
 ---
 
 Deliver the staged changes: work item, branch, commit, push, pull request. Typing `/ado-deliver` is the request. One confirmation comes before anything is created, committed or pushed.
@@ -28,7 +28,7 @@ $ARGUMENTS
    - **Nothing:** look for an id in this order and use the first hit. (a) `<helper> wi-from-branch '<current branch>'`. (b) `git log 'origin/<default>..HEAD' --format=%B | <helper> wi-from-commits`. Tell the user which source gave it. If neither does, go to "new".
    - **`new`, or no id found:** propose a title from the diff and confirm it with the user. Check the type with `<helper> wi-type '<type>'` (default `Task`). The work item is created in step 10, after the confirmation.
 7. **Commit message.** Propose `type`, `scope` and a one-line message. Once the user confirms the text, keep it for step 11.
-8. **Confirm once.** This is the single yes before anything leaves the machine. Name the work item (the existing id, or the new title and type that will be created), the branch, the target branch, the push URL (`git remote get-url --push origin`, which can differ from the fetch URL), and the PR repo (`<org_url>`, `<project>`, `<repo>`). If the user says no, stop: nothing was created, committed or pushed.
+8. **Confirm once.** This is the single yes before anything leaves the machine. Name the work item (the existing id, or the new title and type that will be created), the branch, the target branch, the push URL (`git remote get-url --push origin`, which can differ from the fetch URL), and, unless step 9's `prepare-pr` hand-off applies (check for it now), the PR repo (`<org_url>`, `<project>`, `<repo>`); with a hand-off, say the PR is left to `/prepare-pr`. If the user says no, stop: nothing was created, committed or pushed.
 9. **Check for a PR hand-off.** If `.claude/skills/prepare-pr` or `.github/skills/prepare-pr` exists, the PR step becomes a hand-off to `/prepare-pr` (step 14).
 10. **Create the work item** if it is new: `az boards work-item create --type '<type>' --title '<title>' --org '<org_url>' --project '<project>'`. Read its id from the output.
 11. **Commit.** Build the message with `<helper> commit-msg '<type>' '<scope>' '<wi>' '<message>'`. If the current branch is the default branch, first create a branch with `git checkout -b '<branch>'`, where `<branch>` is the output of `<helper> slug '<type>' '<message>'`. Never commit on the default branch. Send the message on stdin, so the shell never parses it. No AI attribution trailer.
@@ -47,7 +47,7 @@ $ARGUMENTS
 
 - Org, project and repo come from the `origin` URL, so the skill holds no organization defaults and stays generic. A hardcoded recipe (a fixed org and project in the prose, a token fetched with `az account get-access-token`) was rejected for that reason: it works for one org only and keeps a token in the flow.
 - The `az` CLI after `az login` replaces tokens in files or prompts.
-- `allowed-tools` pre-approves read-only `az` commands, `git checkout -b` and `git commit -F -`. It does not pre-approve `git add`, so nothing is staged for the user. Creating a work item, pushing and opening a PR always prompt, because they leave the machine, and they all come after the one confirmation.
+- `allowed-tools` pre-approves read-only `az` commands and `git checkout -b`. It pre-approves neither `git add` (nothing is staged for the user) nor `git commit`: a glob like `<<*` would also approve flags after the heredoc, such as `--no-verify`, so the commit prompts. Creating a work item, pushing and opening a PR always prompt, because they leave the machine, and they all come after the one confirmation.
 - Values reach the shell only inside single quotes, or on stdin for the commit message. `parse` rejects names with shell characters, and `wi-id` and `wi-type` accept only digits and a fixed list of types.
 - One yes covers the work item, the commit, the push and the PR, and it comes before any of them, so a "no" leaves nothing behind. Typing the command is the request to commit (see [`AGENTS.md`](../../AGENTS.md)).
 - Default work item type is `Task`; override with `--type`.

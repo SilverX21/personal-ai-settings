@@ -50,8 +50,37 @@ def is_separator(line, spans):
     return bool(spans) and all(re.fullmatch(r"\s*:?-{3,}:?\s*", line[a:b]) for a, b in spans)
 
 
+def read_rows(lines, start, head, seen):
+    """Rows of the table body that begins at lines[start]. Returns (rows, index after the body)."""
+    col = {name: n for n, name in enumerate(head)}
+    rows, j = [], start
+    while j < len(lines):
+        row = lines[j].rstrip("\r\n")
+        rs = cells(row)
+        if not rs:
+            break
+        if len(rs) != len(head):  # an unescaped | shifts every later column
+            raise Err(f"line {j + 1}: row has {len(rs)} cells, header has {len(head)} (escape a pipe as \\|)")
+
+        def get(name):
+            return row[rs[col[name]][0]:rs[col[name]][1]].strip() if name in col else ""
+        fid = get("#").lstrip("#").strip()
+        if not fid:
+            raise Err(f"line {j + 1}: empty finding id")
+        if fid in seen:
+            raise Err(f"duplicate finding id {fid} (lines {seen[fid]} and {j + 1})")
+        seen[fid] = j + 1
+        rows.append({
+            "id": fid, "criticality": get("criticality"), "type": get("type"),
+            "finding": get("finding"), "location": get("file:line"), "effort": get("effort"),
+            "status": get("status"), "line": j + 1, "_span": rs[col["status"]],
+        })
+        j += 1
+    return rows, j
+
+
 def parse(text):
-    """Return (lines, rows). Each row: dict(id, fields, line_no, status_span)."""
+    """Return (lines, rows). Each row: dict(id, criticality, ..., status, line, _span)."""
     lines = text.splitlines(keepends=True)
     rows, seen = [], {}
     i = 0
@@ -63,33 +92,10 @@ def parse(text):
             if "status" not in head:
                 raise Err(f"line {i + 1}: findings table has no Status column")
             nxt = lines[i + 1].rstrip("\r\n") if i + 1 < len(lines) else ""
-            if not is_separator(nxt, cells(nxt) or []):
-                i += 1
+            if is_separator(nxt, cells(nxt) or []):
+                got, i = read_rows(lines, i + 2, head, seen)
+                rows += got
                 continue
-            col = {name: n for n, name in enumerate(head)}
-            j = i + 2
-            while j < len(lines):
-                row = lines[j].rstrip("\r\n")
-                rs = cells(row)
-                if not rs:
-                    break
-                if len(rs) != len(head):  # an unescaped | shifts every later column
-                    raise Err(f"line {j + 1}: row has {len(rs)} cells, header has {len(head)} (escape a pipe as \\|)")
-                get = lambda name: row[rs[col[name]][0]:rs[col[name]][1]].strip() if name in col else ""
-                fid = get("#").lstrip("#").strip()
-                if not fid:
-                    raise Err(f"line {j + 1}: empty finding id")
-                if fid in seen:
-                    raise Err(f"duplicate finding id {fid} (lines {seen[fid]} and {j + 1})")
-                seen[fid] = j + 1
-                rows.append({
-                    "id": fid, "criticality": get("criticality"), "type": get("type"),
-                    "finding": get("finding"), "location": get("file:line"), "effort": get("effort"),
-                    "status": get("status"), "line": j + 1, "_span": rs[col["status"]],
-                })
-                j += 1
-            i = j
-            continue
         i += 1
     return lines, rows
 
@@ -153,14 +159,26 @@ def cmd_all_resolved(path):
     return 1 if left else 0
 
 
+def list_open(a):
+    if len(a) == 2 and a[1] != "--ids":
+        return None
+    return cmd_list_open(a[0], len(a) == 2)
+
+
+# command -> (argument counts accepted after the command, handler)
+COMMANDS = {
+    "list-open": ((1, 2), list_open),
+    "set-status": ((3,), lambda a: cmd_set_status(*a)),
+    "all-resolved": ((1,), lambda a: cmd_all_resolved(*a)),
+}
+
+
 def main(argv):
     try:
-        if len(argv) >= 2 and argv[0] == "list-open" and len(argv) in (2, 3) and (len(argv) == 2 or argv[2] == "--ids"):
-            return cmd_list_open(argv[1], len(argv) == 3)
-        if len(argv) == 4 and argv[0] == "set-status":
-            return cmd_set_status(argv[1], argv[2], argv[3])
-        if len(argv) == 2 and argv[0] == "all-resolved":
-            return cmd_all_resolved(argv[1])
+        spec = COMMANDS.get(argv[0]) if argv else None
+        result = spec[1](argv[1:]) if spec and len(argv) - 1 in spec[0] else None
+        if result is not None:
+            return result
         print(__doc__, file=sys.stderr)
         return 2
     except Err as e:

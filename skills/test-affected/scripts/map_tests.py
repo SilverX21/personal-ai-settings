@@ -9,6 +9,7 @@ own goes to "unmapped" and the caller must say so, not widen the run.
   map_tests.py [--root DIR] [--] PATH [PATH...]
 """
 import argparse
+import functools
 import json
 import os
 import re
@@ -58,14 +59,21 @@ def package_manager(root, rel):
     return "npm"
 
 
-def find_named(root, names, near):
-    """The file under root (build/vendor dirs skipped) named in names that shares the
-    longest directory prefix with `near`. Returns (path, None), or (None, "ambiguous")
-    when several equally close files exist, or (None, None) when there is none."""
-    hits = []
+@functools.lru_cache(maxsize=None)
+def tree(root):
+    """Every file under root (build/vendor dirs skipped) as a relative path; walked once per run."""
+    out = []
     for cur, dirs, files in os.walk(root):
         dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
-        hits += [os.path.relpath(os.path.join(cur, n), root) for n in sorted(files) if n in names]
+        out += [os.path.relpath(os.path.join(cur, n), root) for n in sorted(files)]
+    return out
+
+
+def find_named(root, names, near):
+    """The file under root named in names that shares the longest directory prefix
+    with `near`. Returns (path, None), or (None, "ambiguous") when several equally
+    close files exist, or (None, None) when there is none."""
+    hits = [h for h in tree(root) if os.path.basename(h) in names]
     if not hits:
         return None, None
     want = os.path.dirname(near).split(os.sep)
@@ -96,7 +104,7 @@ def js_spec(root, f):
         return f
     d, name = os.path.split(f)
     stem = os.path.splitext(name)[0]
-    cands = [os.path.join(d, f"{stem}.{kind}{ext}") for kind in ("spec", "test") for ext in (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")]
+    cands = [os.path.join(d, f"{stem}.{kind}{ext}") for kind in ("spec", "test") for ext in JS_EXT]
     td = os.path.join(root, d, "__tests__")
     if os.path.isdir(td):
         cands += [os.path.join(d, "__tests__", n) for n in sorted(os.listdir(td)) if os.path.splitext(n)[0] in (stem, stem + ".spec", stem + ".test")]
@@ -105,12 +113,15 @@ def js_spec(root, f):
 
 def js_runner(root, f):
     """(kind, project) for the nearest runner marker above f, or (None, None)."""
-    nx_root = any(has(d, "nx.json") for d in ancestors(root, f))
-    for d in ancestors(root, f):
-        if nx_root and has(d, "project.json"):
+    dirs = list(ancestors(root, f))
+    if any(has(d, "nx.json") for d in dirs):
+        # The Nx project owns the file, even when a runner config sits closer to it.
+        d = next((d for d in dirs if has(d, "project.json")), None)
+        if d:
             name = read_json(os.path.join(d, "project.json")).get("name") \
                 or read_json(os.path.join(d, "package.json")).get("name") or os.path.basename(d)
             return "nx", name
+    for d in dirs:
         if any(n.startswith(("vitest.config.", "vitest.workspace.")) for n in os.listdir(d)):
             return "vitest", None
         if any(n.startswith("jest.config.") for n in os.listdir(d)) or "jest" in read_json(os.path.join(d, "package.json")):
