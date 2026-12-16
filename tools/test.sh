@@ -617,11 +617,12 @@ git -C "$GR" remote set-url --push origin "$W/bare.git"
 t "fetch URL of origin parses to the expected triple" '[ "$(ado_remote parse "$(git -C "$GR" remote get-url origin)" | jq -cS .)" = "$(printf "%s" "$WANT" | jq -cS .)" ]'
 t "push URL differs and is not parsed"    '[ "$(git -C "$GR" remote get-url --push origin)" = "$W/bare.git" ] && ! ado_remote parse "$(git -C "$GR" remote get-url --push origin)" >/dev/null 2>&1'
 # work item from branch
-for pair in 'fix/1234-login-bug:1234' 'feature/AB#12-x:12' 'feature/task-77-x:77' 'users/me/55:55' 'bug_9_crash:9' \
-            'fix/2045-login:2045' 'fix/1234-bump-to-1.2:1234' 'release/2024/wi-77:77' 'fix/#2024-x:2024' 'feature/12-update-2024-01:12'; do
+for pair in 'feature/AB#12-x:12' 'release/2024/wi-77:77' 'fix/#2024-x:2024' 'fix/wi_5-login:5' 'wi-9:9'; do
   t "wi-from-branch ${pair%%:*}"          '[ "$(ado_remote wi-from-branch "${pair%%:*}")" = "${pair##*:}" ]'
 done
-for b in main release/2024-01-15 release/2024-01 v1.2.3 release/1.2 hotfix/20240115 feature/login release/2024 2.0-beta us-2fa my-bug2fa; do
+# only #N and wi-N count: a bare number or a task-/bug-/pbi- prefix is a guess, not an id
+for b in main release/2024-01-15 release/2024-01 v1.2.3 release/1.2 hotfix/20240115 feature/login release/2024 2.0-beta us-2fa my-bug2fa \
+         fix/1234-login-bug feature/task-77-x users/me/55 bug_9_crash fix/2045-login feature/12-update-2024-01 wi-7a; do
   t "wi-from-branch ignores $b"           '! ado_remote wi-from-branch "$b" >/dev/null && [ -z "$(ado_remote wi-from-branch "$b")" ]'
 done
 # SKILL step order: nothing remote is written before the one confirmation, and git runs at the repo root
@@ -636,8 +637,8 @@ t "wi-from-commits ignores html entities and words" '! printf "a &#39; b\nissue 
 # id and type reach shell arguments: validated, not trusted
 t "wi-id accepts digits and #"            '[ "$(ado_remote wi-id "#4321")" = 4321 ] && [ "$(ado_remote wi-id 7)" = 7 ]'
 for v in '' 'abc' '12;ls' '$(id)' '12345678' '1 2'; do t "wi-id rejects '$v'" '! ado_remote wi-id "$v" >/dev/null 2>&1'; done
-t "wi-type accepts a known type"          '[ "$(ado_remote wi-type "User Story")" = "User Story" ]'
-for v in 'Task; ls' '$(id)' 'task' ''; do t "wi-type rejects '$v'" '! ado_remote wi-type "$v" >/dev/null 2>&1'; done
+for v in Task Bug 'User Story'; do t "wi-type accepts $v" '[ "$(ado_remote wi-type "$v")" = "$v" ]'; done
+for v in 'Task; ls' '$(id)' 'task' '' 'Epic' 'Feature' 'Issue' 'Requirement' 'Product Backlog Item'; do t "wi-type rejects '$v'" '! ado_remote wi-type "$v" >/dev/null 2>&1'; done
 # branch and commit names
 t "slug"                                  '[ "$(ado_remote slug fix "Handle Null User!")" = "fix/handle-null-user" ]'
 t "slug is capped near 40 chars"          '[ "$(ado_remote slug feat "a very long description of the sample change that goes on and on" | wc -c)" -le 46 ]'

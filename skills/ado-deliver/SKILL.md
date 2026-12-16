@@ -25,7 +25,7 @@ $ARGUMENTS
 5. **Staged changes.** `git diff --cached --stat`. If nothing is staged, say so and stop. Never stage anything: not `git add -A`, not a named file. Tell the user to stage what they want in the commit.
 6. **Work item (decide only; create nothing yet).** Read the input first: an id (digits, optionally `#`), `new`, or nothing; `--type <type>` is optional.
    - **An id:** check it with `<helper> wi-id '<id>'`, which fails on anything but 1-7 digits. Then `az boards work-item show --id '<id>' --org '<org_url>' --project '<project>'`.
-   - **Nothing:** look for an id in this order and use the first hit. (a) `<helper> wi-from-branch '<current branch>'`. (b) `git log 'origin/<default>..HEAD' --format=%B | <helper> wi-from-commits`. Tell the user which source gave it. If neither does, go to "new".
+   - **Nothing:** look for an id in this order and use the first hit. (a) `<helper> wi-from-branch '<current branch>'`, which reads only `#N` or `wi-N` in the branch name. (b) `git log 'origin/<default>..HEAD' --format=%B | <helper> wi-from-commits`. Tell the user which source gave it. If neither does, go to "new".
    - **`new`, or no id found:** propose a title from the diff and confirm it with the user. Check the type with `<helper> wi-type '<type>'` (default `Task`). The work item is created in step 10, after the confirmation.
 7. **Commit message.** Propose `type`, `scope` and a one-line message. Once the user confirms the text, keep it for step 11.
 8. **Check for a PR hand-off.** If `.claude/skills/prepare-pr` or `.github/skills/prepare-pr` exists, the PR step becomes a hand-off to `/prepare-pr` (step 14).
@@ -48,7 +48,7 @@ $ARGUMENTS
 - Org, project and repo come from the `origin` URL, so the skill holds no organization defaults and stays generic. A hardcoded recipe (a fixed org and project in the prose, a token fetched with `az account get-access-token`) was rejected for that reason: it works for one org only and keeps a token in the flow.
 - The `az` CLI after `az login` replaces tokens in files or prompts.
 - `allowed-tools` pre-approves read-only `az` commands and `git checkout -b`. It pre-approves neither `git add` (nothing is staged for the user) nor `git commit`: a glob like `<<*` would also approve flags after the heredoc, such as `--no-verify`, so the commit prompts. Creating a work item, pushing and opening a PR always prompt, because they leave the machine, and they all come after the one confirmation.
-- Values reach the shell only inside single quotes, or on stdin for the commit message. `parse` rejects names with shell characters, and `wi-id` and `wi-type` accept only digits and a fixed list of types.
+- Values reach the shell only inside single quotes, or on stdin for the commit message. `parse` rejects names with shell characters, and `wi-id` and `wi-type` accept only digits and the types `Task`, `Bug` and `User Story`.
 - One yes covers the work item, the commit, the push and the PR, and it comes before any of them, so a "no" leaves nothing behind. Typing the command is the request to commit (see [`collaboration.md`](../../best-practices/collaboration.md)).
-- Default work item type is `Task`; override with `--type`.
+- Default work item type is `Task`; override with `--type` (`Task`, `Bug` or `User Story`; add others to `WI_TYPES` in `ado_remote.py` for a Scrum or CMMI project).
 - A project `prepare-pr` skill owns the PR text, so this skill stops after the push when one exists.

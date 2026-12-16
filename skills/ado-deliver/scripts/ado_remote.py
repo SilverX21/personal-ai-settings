@@ -2,7 +2,7 @@
 """Pure helpers for ado-deliver: parse an Azure DevOps remote URL, name branches and commits.
 
   ado_remote.py parse <url>                      -> {"org_url","project","repo"}
-  ado_remote.py wi-from-branch <branch>          -> work item id, exit 1 if none
+  ado_remote.py wi-from-branch <branch>          -> work item id from #N or wi-N in the name, exit 1 if none
   ado_remote.py wi-from-commits                  -> work item id from "#N" in commit text on stdin, exit 1 if none
   ado_remote.py wi-id <id>                       -> the id if it is 1-7 digits (a leading # is dropped)
   ado_remote.py wi-type <type>                   -> the type if it is a known work item type
@@ -18,7 +18,7 @@ import sys
 import unicodedata
 from urllib.parse import unquote, urlsplit
 
-WI_TYPES = ("Task", "Bug", "User Story", "Issue", "Epic", "Feature", "Product Backlog Item", "Requirement")
+WI_TYPES = ("Task", "Bug", "User Story")
 SAFE_NAME = re.compile(r"[^\W][\w .-]*|\.[\w .-]*")  # letters (any script), digits, space . _ -; no shell characters
 TYPES = ("feat", "fix", "docs", "chore", "refactor", "test", "perf", "build", "ci", "style", "revert")
 
@@ -59,24 +59,13 @@ def parse(url):
     return {"org_url": f"https://dev.azure.com/{org}", "project": project, "repo": repo}
 
 
-EXPLICIT_WI = re.compile(r"#(\d{1,7})(?!\d)|(?:^|[-_])(?:wi|task|bug|pbi|us|story)[-_]?(\d{1,7})(?![A-Za-z0-9])", re.I)
-LEADING_NUM = re.compile(r"(\d{1,7})(?:[-_].*)?")
-NOT_AN_ID = re.compile(r"\d+\.\d|\d{4}-\d{2}|(?:19|20)\d{2}$")  # version, date, or a segment that is just a year
+EXPLICIT_WI = re.compile(r"#(\d{1,7})(?!\d)|(?:^|[-_/])wi[-_]?(\d{1,7})(?![A-Za-z0-9])", re.I)
 
 
 def wi_from_branch(branch):
-    """Explicit forms (#N, wi-N, task-N ...) win in any segment; a bare leading number
-    counts unless it looks like a version, a date or a year."""
-    segs = branch.split("/")
-    for seg in segs:
-        m = EXPLICIT_WI.search(seg)
-        if m:
-            return m.group(1) or m.group(2)
-    for seg in segs:
-        m = LEADING_NUM.fullmatch(seg)
-        if m and not NOT_AN_ID.match(seg):
-            return m.group(1)
-    return None
+    """Only the explicit forms #N and wi-N count. A bare number or a word like task-N is a guess."""
+    m = EXPLICIT_WI.search(branch)
+    return (m.group(1) or m.group(2)) if m else None
 
 
 def wi_from_commits(text):
