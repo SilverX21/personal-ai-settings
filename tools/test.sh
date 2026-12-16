@@ -8,7 +8,8 @@
 # cd before the push, push.default, remote.<name>.push),
 # tools/claude-agent.py (model/tools conversion), install.sh (install, links, conflicts,
 # --remove), each skill's scripts/validate_skill.py, the test-affected, fix-finding and
-# ado-deliver helper scripts (sections test-affected, findings, ado-remote) and this
+# ado-deliver helper scripts (sections test-affected, findings, ado-remote), tools/patch-benai-mods.sh
+# (made-up fixtures, never the real mods) and this
 # script's own section filter (section runner).
 # Works only in mktemp directories and on a copy of the repo: your ~/.claude is never touched.
 # Exit 0 = all passed. Requires bash, git, jq, python3, rsync.
@@ -33,7 +34,7 @@ section() { printf '%s\n' "$1"; }
 
 # Section filter: ./tools/test.sh [section...]. No arguments runs everything.
 SQ="'"
-SECTIONS="guard.sh claude-agent.py install.sh validate_skill.py test-affected findings ado-remote runner"
+SECTIONS="guard.sh claude-agent.py install.sh validate_skill.py test-affected findings ado-remote patch-benai-mods runner"
 for a in "$@"; do
   case " $SECTIONS " in *" $a "*) ;; *) echo "error: unknown section '$a' (known: $SECTIONS)" >&2; exit 2 ;; esac
 done
@@ -667,6 +668,33 @@ t "collaboration.md records that typing /ado-deliver is the request to commit" '
 t "ado-deliver cites collaboration.md for the commit decision" 'grep -q "request to commit.*collaboration.md" "$ADO_SKILL"'
 t "ado-deliver: step references point at the check" 'n=$(grep "^[0-9]*\. \*\*Check for a PR hand-off" "$ADO_SKILL" | cut -d. -f1); grep -q "Unless step $n found" "$ADO_SKILL" && ! grep -q "check for it now" "$ADO_SKILL"'
 t "allowed-tools never pre-approves git commit" '! sed -n "/^allowed-tools:/p" "$REPO/skills/ado-deliver/SKILL.md" | grep -q "git commit"'
+fi
+
+# --- patch-benai-mods ---------------------------------------------------------------------
+if begin "patch-benai-mods"; then
+PB="$W/pb"; PATCH="$REPO/tools/patch-benai-mods.sh"
+mod() { # <dir>: a made-up stand-in for the handoff mod's register.tsx
+  mkdir -p "$1/hooks"
+  printf '%s\n' "const NAME = 'handoff'" \
+    "await \$.command.register({ name: 'handoff', description: 'Write it now' })" \
+    "on('command.run', { command: 'handoff' }, async \$ => {})" \
+    "on('ui.press', { plugin: 'handoff', element: 'copy' }, f)" > "$1/hooks/register.tsx"
+}
+mod "$PB/a"; mod "$PB/b"
+"$PATCH" "$PB/a" "$PB/b" >"$PB/out" 2>&1; rc=$?
+t "patch exits 0"                         '[ $rc -eq 0 ]'
+t "command registered as handoff-now"     'grep -q "name: .handoff-now., description" "$PB/a/hooks/register.tsx" && grep -q "name: .handoff-now." "$PB/b/hooks/register.tsx"'
+t "command handler renamed"               'grep -q "{ command: .handoff-now. }" "$PB/a/hooks/register.tsx"'
+t "mod name and ui plugin id untouched"   'grep -q "^const NAME = .handoff.$" "$PB/a/hooks/register.tsx" && grep -q "plugin: .handoff., element" "$PB/a/hooks/register.tsx"'
+cp "$PB/a/hooks/register.tsx" "$PB/a.before"
+"$PATCH" "$PB/a" >"$PB/out2" 2>&1; rc=$?
+t "second run: no change, says already patched" '[ $rc -eq 0 ] && cmp -s "$PB/a.before" "$PB/a/hooks/register.tsx" && grep -q "already patched" "$PB/out2"'
+mod "$PB/c"; mkdir -p "$PB/d/hooks"; echo "something else" > "$PB/d/hooks/register.tsx"; cp "$PB/c/hooks/register.tsx" "$PB/c.before"
+"$PATCH" "$PB/c" "$PB/d" >/dev/null 2>"$PB/err"; rc=$?
+t "unknown mod version: exits 1, names it" '[ $rc -eq 1 ] && grep -q "$PB/d" "$PB/err"'
+t "unknown mod version: nothing patched"   'cmp -s "$PB/c.before" "$PB/c/hooks/register.tsx"'
+t "missing folder fails"                  '! "$PATCH" "$PB/none" >/dev/null 2>&1'
+t "no leftover sed backups"               '[ -z "$(find "$PB" -name "*.bak")" ]'
 fi
 
 # --- runner (this script's section filter) -------------------------------------------------

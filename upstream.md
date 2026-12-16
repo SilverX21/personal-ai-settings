@@ -88,3 +88,20 @@ Third-party agents kept in `agents/`. Sources confirmed by comparing the body te
 `dotnet-self-learning-architect`: body differs from upstream in 4 lines only (list numbering: steps 2-5 renumbered to `1.`). Measured 2026-12-14 against `github/awesome-copilot`, ignoring front matter.
 
 `ci-monitor-subagent` has no tool limit here. Upstream limits it to two Nx MCP tools with `allowed-tools:` (Claude Code ignores that key for agents), and a `tools:` limit makes Claude Code refuse to spawn it when the Nx plugin is missing (tested). The body tells it to use only the Nx MCP tools and to reply `UNAVAILABLE` if they are absent.
+
+## Ben AI mods
+
+Nine Claude Code mods by Ben AI, from the "Claude Code Mods Pack" that comes with his video
+"9 Insane Claude Mods I Already Can't live Without" (https://www.youtube.com/watch?v=bTqizdva04g).
+Download: `benai-mods.zip` on https://benai.notion.site/Claude-Code-Mods-Pack-3ff1124570fe8169adabc87194ec89fd
+(checked 2026-12-16). No GitHub repo from the author.
+
+Not stored here: the zip states no license (only `replay-theater`, Anthropic's sample, is Apache 2.0),
+and this repo is public. To add them, first get the author's permission and add a NOTICE crediting him.
+GitHub copies by others (`*/benai-mods`, `jz-wilson/claude-mods`, `joel/skill-marketplace`) are not the source.
+
+- Installed from the unzipped folder `~/.claude/benai-mods` as a directory marketplace, so nothing updates by itself.
+- Mods: brain-dump, helper-desk, cache-clock, handoff, reflect, chat-inventory, screen-share, replay-theater, mods.
+- Local change: the handoff mod's `/handoff` command is `/handoff-now`, so it doesn't clash with the
+  `handoff` skill (`~/.claude/skills/handoff`, from mattpocock/skills). Applied by `tools/patch-benai-mods.sh`
+  to the unzipped folder and the installed copy. Re-run it after unzipping a new version, then `/reload-plugins`.

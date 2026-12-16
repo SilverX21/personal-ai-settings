@@ -19,7 +19,6 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 |---|---|
 | 1.4 | Rename IoT `.claude/skills/security-review` (step 3) |
 | 2.3 | Add `# Compact instructions` to IoT `CLAUDE.md` |
-| 4.3 | Keep one handoff tool: `~/.claude/skills/handoff` **and** the `handoff@benai-mods` plugin are both on |
 | 4.4 | Archive unused agents (14 still linked) |
 | 4.5 | Drop the extra style layers: `caveman` and `i-have-adhd` are still enabled |
 | 4.6 | Trim big tool outputs (no hook yet) |
@@ -274,7 +273,7 @@ Part C: Check
 
 ### 4.3 🟡 Skill sprawl
 
-> **Partly done:** 31 user skills, 27 IoT skills, 0 duplicated; `skillOverrides` down to 9 + 15 (user) and 5 (IoT). Open: 2 handoff tools (skill + `handoff@benai-mods` plugin); `/doctor` not checked.
+> **Partly done:** 31 user skills, 27 IoT skills, 0 duplicated; `skillOverrides` down to 9 + 15 (user) and 5 (IoT). Handoff (2026-12-16): both kept on purpose; the mod's command renamed `/handoff` → `/handoff-now` by `tools/patch-benai-mods.sh` so they no longer clash (see `upstream.md`). Open: `/doctor` not checked.
 
 - **Finding:** 78 user skills + 64 IoT project skills; **38 duplicated** in both places; ~70 entries in two
   `skillOverrides: off` lists; 10 benai mods; 3 handoff tools (`handoff`, `claude-handoff`, handoff mod).
