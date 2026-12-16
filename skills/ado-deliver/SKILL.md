@@ -28,8 +28,8 @@ $ARGUMENTS
    - **Nothing:** look for an id in this order and use the first hit. (a) `<helper> wi-from-branch '<current branch>'`. (b) `git log 'origin/<default>..HEAD' --format=%B | <helper> wi-from-commits`. Tell the user which source gave it. If neither does, go to "new".
    - **`new`, or no id found:** propose a title from the diff and confirm it with the user. Check the type with `<helper> wi-type '<type>'` (default `Task`). The work item is created in step 10, after the confirmation.
 7. **Commit message.** Propose `type`, `scope` and a one-line message. Once the user confirms the text, keep it for step 11.
-8. **Confirm once.** This is the single yes before anything leaves the machine. Name the work item (the existing id, or the new title and type that will be created), the branch, the target branch, the push URL (`git remote get-url --push origin`, which can differ from the fetch URL), and, unless step 9's `prepare-pr` hand-off applies (check for it now), the PR repo (`<org_url>`, `<project>`, `<repo>`); with a hand-off, say the PR is left to `/prepare-pr`. If the user says no, stop: nothing was created, committed or pushed.
-9. **Check for a PR hand-off.** If `.claude/skills/prepare-pr` or `.github/skills/prepare-pr` exists, the PR step becomes a hand-off to `/prepare-pr` (step 14).
+8. **Check for a PR hand-off.** If `.claude/skills/prepare-pr` or `.github/skills/prepare-pr` exists, the PR step becomes a hand-off to `/prepare-pr` (step 14).
+9. **Confirm once.** This is the single yes before anything leaves the machine. Name the work item (the existing id, or the new title and type that will be created), the branch, the target branch, the push URL (`git remote get-url --push origin`, which can differ from the fetch URL), and, unless step 8 found `prepare-pr`, the PR repo (`<org_url>`, `<project>`, `<repo>`); with a hand-off, say the PR is left to `/prepare-pr`. If the user says no, stop: nothing was created, committed or pushed.
 10. **Create the work item** if it is new: `az boards work-item create --type '<type>' --title '<title>' --org '<org_url>' --project '<project>'`. Read its id from the output.
 11. **Commit.** Build the message with `<helper> commit-msg '<type>' '<scope>' '<wi>' '<message>'`. If the current branch is the default branch, first create a branch with `git checkout -b '<branch>'`, where `<branch>` is the output of `<helper> slug '<type>' '<message>'`. Never commit on the default branch. Send the message on stdin, so the shell never parses it. No AI attribution trailer.
 
@@ -40,7 +40,7 @@ $ARGUMENTS
     ```
 
 12. **Push.** `git push -u origin HEAD`.
-13. **PR.** Unless step 9 found `prepare-pr`: `az repos pr create --source-branch '<branch>' --target-branch '<default>' --title '<message>' --work-items '<wi>' --repository '<repo>' --org '<org_url>' --project '<project>'`.
+13. **PR.** Unless step 8 found `prepare-pr`: `az repos pr create --source-branch '<branch>' --target-branch '<default>' --title '<message>' --work-items '<wi>' --repository '<repo>' --org '<org_url>' --project '<project>'`.
 14. **Hand-off or report.** With `prepare-pr`, stop after the push and tell the user to run `/prepare-pr`. Otherwise report the commit, the branch, the work item and the PR URL.
 
 ## Why this design
