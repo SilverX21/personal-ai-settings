@@ -449,13 +449,13 @@ t "no runner marker -> unmapped"          '[ -z "$(cmds bare/app.ts)" ] && [ "$(
 # .NET
 mkfile dn/src/Foo.csproj; mkfile dn/src/FooService.cs; mkfile dn/src/ProtestService.cs
 mkfile "dn/tests/Foo.Tests/Foo.Tests.csproj"; mkcs dn/tests/Foo.Tests/FooServiceTests.cs FooServiceTests; mkfile "dn/tests/Foo.Tests/Helpers.cs"
-t "dotnet: source -> FooServiceTests filter (no namespace)" '[ "$(cmds dn/src/FooService.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~FooServiceTests.${SQ}" ]'
-t "dotnet: test file maps to itself"      '[ "$(cmds dn/tests/Foo.Tests/FooServiceTests.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~FooServiceTests.${SQ}" ]'
+t "dotnet: source -> FooServiceTests filter (no namespace)" '[ "$(cmds dn/src/FooService.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~FooServiceTests.${SQ} --logger ${SQ}console;verbosity=minimal${SQ}" ]'
+t "dotnet: test file maps to itself"      '[ "$(cmds dn/tests/Foo.Tests/FooServiceTests.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~FooServiceTests.${SQ} --logger ${SQ}console;verbosity=minimal${SQ}" ]'
 t "dotnet: ProtestService.cs is not a test" '[ -z "$(cmds dn/src/ProtestService.cs)" ] && [ "$(unm dn/src/ProtestService.cs)" = "dn/src/ProtestService.cs" ]'
 t "dotnet: helper in test project unmapped" '[ -z "$(cmds dn/tests/Foo.Tests/Helpers.cs)" ]'
 # the filter names the whole class: MyBarServiceTests and BarServiceTests2 are not pulled in
 mkfile dn/src/BarService.cs; mkcs dn/tests/Foo.Tests/BarServiceTests.cs BarServiceTests Foo.Tests
-t "dotnet: namespaced class -> .Class. filter" '[ "$(cmds dn/src/BarService.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~.BarServiceTests.${SQ}" ]'
+t "dotnet: namespaced class -> .Class. filter" '[ "$(cmds dn/src/BarService.cs)" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter ${SQ}FullyQualifiedName~.BarServiceTests.${SQ} --logger ${SQ}console;verbosity=minimal${SQ}" ]'
 # the file name must match a class in it, or the filter matches nothing and dotnet exits 0
 mkfile dn/src/Qux.cs; mkfile dn/tests/Foo.Tests/QuxTests.cs 'namespace Foo.Tests;
 public class SomethingElse { }'
@@ -466,12 +466,14 @@ t "dotnet: Latest.cs is not a test"       '[ -z "$(cmds dn/src/Latest.cs)" ] && 
 t "dotnet: a Contest/ folder is not a test project" '! map_tests dn/src/Contest/Round.cs | jq -r ".unmapped[0].reason" | grep -q "test project"'
 # a class name from a file name stays one shell word
 mkfile 'dn/src/Q$(id).cs'; mkcs 'dn/tests/Foo.Tests/Q$(id)Tests.cs' 'Q$(id)Tests' Foo.Tests
-t "dotnet: \$() in a file name is quoted"  '[ "$(cmds "dn/src/Q\$(id).cs")" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter '"'"'FullyQualifiedName~.Q\$(id)Tests.'"'"'" ]'
+t "dotnet: \$() in a file name is quoted"  '[ "$(cmds "dn/src/Q\$(id).cs")" = "dotnet test dn/tests/Foo.Tests/Foo.Tests.csproj --filter '"'"'FullyQualifiedName~.Q\$(id)Tests.'"'"' --logger '"'"'console;verbosity=minimal'"'"'" ]'
+t "dotnet: logger value is quoted (its ; would split the command)" 'cmds dn/src/FooService.cs | grep -qF -- "--logger ${SQ}console;verbosity=minimal${SQ}"'
+t "README explains the quiet dotnet logger" 'grep -q "verbosity=minimal" "$REPO/README.md" && grep -q "VSTest" "$REPO/README.md"'
 # several equally close test files: say so, never guess
 mkfile amb/Zed.cs; mkcs amb/t1/ZedTests.cs ZedTests; mkfile amb/t1/T.csproj; mkcs amb/t2/ZedTests.cs ZedTests; mkfile amb/t2/T.csproj
 t "dotnet: equally close tests -> unmapped" '[ -z "$(cmds amb/Zed.cs)" ] && map_tests amb/Zed.cs | jq -r ".unmapped[0].reason" | grep -q "equally close"'
 mkfile near/a/Y.cs; mkcs near/a/tests/YTests.cs YTests; mkfile near/a/tests/T.csproj; mkcs far/b/YTests.cs YTests; mkfile far/b/T.csproj
-t "dotnet: the closest same-named test wins" '[ "$(cmds near/a/Y.cs)" = "dotnet test near/a/tests/T.csproj --filter ${SQ}FullyQualifiedName~YTests.${SQ}" ]'
+t "dotnet: the closest same-named test wins" '[ "$(cmds near/a/Y.cs)" = "dotnet test near/a/tests/T.csproj --filter ${SQ}FullyQualifiedName~YTests.${SQ} --logger ${SQ}console;verbosity=minimal${SQ}" ]'
 # solution files count when no project sits above the test
 mkfile sl/App.sln; mkfile sl/src/Wid.cs; mkcs sl/tests/WidTests.cs WidTests; mkfile sx/App.slnx; mkfile sx/Gad.cs; mkcs sx/GadTests.cs GadTests
 t "dotnet: .sln marker"                   '[ "$(cmds sl/src/Wid.cs | cut -d" " -f3)" = "sl/App.sln" ]'
@@ -491,8 +493,8 @@ t "mixed repo: one command per file"      '[ "$(cmds libs/demo/src/a.ts py/pkg/f
 # never widen
 ALL="$(map_tests libs/demo/src/a.ts libs/demo/src/b.ts v/m.ts j/k.js dn/src/FooService.cs dn/src/ProtestService.cs py/pkg/foo.py py/pkg/bar.py README.md)"
 # Every emitted command must match one narrow shape (one project + one file, or one filter); anything else fails.
-narrow() { grep -Evx '(pnpm|yarn|npx|bunx) nx test [^ ]+ -- [^ ]+\.[A-Za-z]+|(pnpm exec|yarn|npx|bunx) vitest run [^ ]+\.[A-Za-z]+ --no-coverage|(pnpm exec|yarn|npx|bunx) jest [^ ]+\.[A-Za-z]+|dotnet test [^ ]+\.(csproj|sln|slnx) --filter [^ ]+|python3 -m pytest [^ ]+\.py' >/dev/null && return 1; return 0; }
-for c in 'pnpm nx affected -t test' 'pnpm nx run-many -t test' 'pnpm run lint' 'dotnet test x.csproj' 'python3 -m pytest' 'python3 -m pytest tests' 'npx vitest run' 'pnpm exec vitest run --no-coverage' 'npm test' 'npx jest' 'pnpm nx test demo' 'yarn vitest run a.spec.ts --no-coverage && rm -rf x'; do
+narrow() { grep -Evx '(pnpm|yarn|npx|bunx) nx test [^ ]+ -- [^ ]+\.[A-Za-z]+|(pnpm exec|yarn|npx|bunx) vitest run [^ ]+\.[A-Za-z]+ --no-coverage|(pnpm exec|yarn|npx|bunx) jest [^ ]+\.[A-Za-z]+|dotnet test [^ ]+\.(csproj|sln|slnx) --filter [^ ]+ --logger '"'"'console;verbosity=minimal'"'"'|python3 -m pytest [^ ]+\.py' >/dev/null && return 1; return 0; }
+for c in 'pnpm nx affected -t test' 'pnpm nx run-many -t test' 'pnpm run lint' 'dotnet test x.csproj' "dotnet test x.csproj --filter 'X.'" 'python3 -m pytest' 'python3 -m pytest tests' 'npx vitest run' 'pnpm exec vitest run --no-coverage' 'npm test' 'npx jest' 'pnpm nx test demo' 'yarn vitest run a.spec.ts --no-coverage && rm -rf x'; do
   t "narrow() rejects: $c"                '! printf "%s\n" "$c" | narrow'
 done
 t "narrow() accepts a real command"       'printf "%s\n" "pnpm nx test demo -- libs/demo/src/a.spec.ts" | narrow'
@@ -667,6 +669,8 @@ t "ado-deliver: PR title is the commit subject, defined once" 'grep -q "^[0-9]*\
 t "collaboration.md records that typing /ado-deliver is the request to commit" 'grep -q "/ado-deliver" "$REPO/best-practices/collaboration.md"'
 t "ado-deliver cites collaboration.md for the commit decision" 'grep -q "request to commit.*collaboration.md" "$ADO_SKILL"'
 t "ado-deliver: step references point at the check" 'n=$(grep "^[0-9]*\. \*\*Check for a PR hand-off" "$ADO_SKILL" | cut -d. -f1); grep -q "Unless step $n found" "$ADO_SKILL" && ! grep -q "check for it now" "$ADO_SKILL"'
+t "ado-deliver: every az call in the steps prints only what it needs" '[ -z "$(sed -n "/^## Steps/,/^## Why/p" "$ADO_SKILL" | grep -o "\`az [^\`]*\`" | grep -v "az login\|az extension add\|az devops configure\|^.az repos.$" | grep -v -- "--query\|-o none")" ]'
+t "ado-deliver: new work item id read with --query id -o tsv" 'grep -q "az boards work-item create .*--query id -o tsv" "$ADO_SKILL"'
 t "allowed-tools never pre-approves git commit" '! sed -n "/^allowed-tools:/p" "$REPO/skills/ado-deliver/SKILL.md" | grep -q "git commit"'
 fi
 

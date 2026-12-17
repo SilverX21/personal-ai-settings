@@ -25,6 +25,7 @@ JS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 JS_TEST = re.compile(r"\.(spec|test)\.[cm]?[jt]sx?$")
 PY_TEST = re.compile(r"(^test_.+\.py$|.+_test\.py$)")
 CS_TEST_STEM = re.compile(r"Tests?$")
+DOTNET_LOGGER = "console;verbosity=minimal"
 CS_TEST_DIR = re.compile(r"(^|/)[^/]*Tests?/")
 PM_LOCKS = (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("package-lock.json", "npm"),
             ("bun.lockb", "bun"), ("bun.lock", "bun"))
@@ -193,7 +194,8 @@ def map_cs(root, f):
         return None, f"no class {cls} in {os.path.basename(test_file)}"
     has_ns = re.search(r"^\s*namespace\s", src, re.M) is not None
     flt = f"FullyQualifiedName~{'.' if has_ns else ''}{cls}."
-    return f"dotnet test {arg(target)} --filter {shlex.quote(flt)}", None
+    # Minimal console verbosity keeps only failures and the summary (VSTest option).
+    return f"dotnet test {arg(target)} --filter {shlex.quote(flt)} --logger {shlex.quote(DOTNET_LOGGER)}", None
 
 
 def map_py(root, f):

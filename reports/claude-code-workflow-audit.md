@@ -17,7 +17,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 
 | Item | What's left |
 |---|---|
-| 4.6 | Trim big tool outputs (no hook yet) |
+| 4.6 | Quieter commands done in `test-affected` and `ado-deliver`. Open, only if big outputs keep showing up: a `tail` hook, or big test suites in a subagent |
 | 4.7 | Decide on the plan-tool threshold |
 | 5 | Build `review-gate` and `whats-next`. Run the Part C eval. Try `/ado-deliver` on a throwaway branch (Part B steps 6–7) |
 | 6 | Extract the shared text of `new-project.md` / `ongoing-project.md` into one file |
@@ -304,7 +304,10 @@ Part C: Check
   ("clarity beats concision" vs "sacrifice grammar").
 - **Fix:** keep one (kernel rule + `outputStyle`), drop the rest or use caveman only on demand.
 
-### 4.6 ⬜ Big tool outputs
+### 4.6 🟡 Big tool outputs
+
+> **Partly done (2026-12-16):** fix 1 (quieter commands). `test-affected` emits every .NET command with `--logger 'console;verbosity=minimal'`: plain `dotnet test` is already minimal (762 characters for one IoT test class with 16 tests, the same with and without the flag; `normal` gives 3,382), so the flag only matters where runsettings or `VSTestVerbosity` raise it. A filter that matches nothing still prints "No test matches". It is a VSTest option, so a repo on Microsoft.Testing.Platform would reject it. `ado-deliver` asks `az` for only the fields it needs (`--query … -o tsv`, or `-o none` when only success matters). It uses `az`'s own `--query`, not `| jq`: a pipe reports jq's exit code, so a failed `az` would look like a success, and `jq` isn't in the skill's `allowed-tools`. The PR query (`pullRequestId`, `repository.webUrl`) is untested until the first real `/ado-deliver` run (section 5, Part B). `grep ERROR` on logs isn't used: no skill reads logs yet. Build output from `dotnet test` still prints (about 400 characters). Open: the `tail` hook and running big suites in a subagent, only if big outputs keep showing up.
+
 
 - **Finding:** 106 tool results > 20k chars (test runs, logs, `az` JSON). Default inline Bash cap is 30k chars.
 - **Fix:** PreToolUse hook (docs pattern) that rewrites test commands to pipe through `tail -n 100`; or tell skills
