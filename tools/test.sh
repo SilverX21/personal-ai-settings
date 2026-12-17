@@ -3,7 +3,7 @@
 #
 #   ./tools/test.sh [section...]   # no argument runs everything
 #
-# Covers: dotnet-master guard.sh (project detection, secret files, rm in command position,
+# Covers: hooks/protect-files.sh (env files, lockfiles, committed migrations), dotnet-master guard.sh (project detection, secret files, rm in command position,
 # force-push and deletes of main/master: refspecs, wildcards, :, @/HEAD, --all/--mirror/--tags,
 # cd before the push, push.default, remote.<name>.push),
 # tools/claude-agent.py (model/tools conversion), install.sh (install, links, conflicts,
@@ -17,6 +17,7 @@ set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$REPO/skills/dotnet-master/scripts/guard.sh"
+PROTECT="$REPO/hooks/protect-files.sh"
 for c in git jq python3 rsync; do
   command -v "$c" >/dev/null || { echo "error: $c not found" >&2; exit 2; }
 done
@@ -34,7 +35,7 @@ section() { printf '%s\n' "$1"; }
 
 # Section filter: ./tools/test.sh [section...]. No arguments runs everything.
 SQ="'"
-SECTIONS="guard.sh claude-agent.py install.sh validate_skill.py test-affected findings ado-remote patch-benai-mods runner"
+SECTIONS="guard.sh protect-files claude-agent.py install.sh validate_skill.py test-affected findings ado-remote patch-benai-mods runner"
 for a in "$@"; do
   case " $SECTIONS " in *" $a "*) ;; *) echo "error: unknown section '$a' (known: $SECTIONS)" >&2; exit 2 ;; esac
 done
@@ -332,6 +333,46 @@ t "deny message names delete and the branches (got $reason)" '[[ "$reason" == "F
 gb deny 'psql -c "DROP TABLE users"'
 gb ask  'dotnet ef database update --connection "Host=x.rds.amazonaws.com"'
 
+fi
+
+# --- protect-files ------------------------------------------------------------------------
+if begin "protect-files"; then
+PF="$W/pf"; mkdir -p "$PF/src/Migrations" "$PF/new"
+git -C "$PF" init -q
+touch "$PF/src/Migrations/20240101_Init.cs" "$PF/src/Migrations/Snapshot.cs" "$PF/src/Other.cs"
+git -C "$PF" add src/Migrations/20240101_Init.cs src/Other.cs
+touch "$PF/src/Migrations/20990101_Untracked.cs"
+pf() { # <tool> <key> <path> -> exit code of the hook
+  jq -n --arg t "$1" --arg k "$2" --arg v "$3" --arg c "$PF" '{tool_name:$t, cwd:$c, tool_input:{($k):$v}}' \
+    | "$PROTECT" >"$W/pf.out" 2>"$W/pf.err"
+  echo $?
+}
+pfw() { want="$1"; got="$(pf "$2" "$3" "$4")"; t "$want: $2 ${4#$PF/} (got $got)" '[ "$got" = "$want" ]'; }
+for f in .env .env.local .env.production sub/.env app/.env.development; do pfw 2 Edit file_path "$PF/$f"; done
+for f in .env.example .env.sample .env.template .env.dist; do pfw 0 Edit file_path "$PF/$f"; done
+for f in package-lock.json pnpm-lock.yaml yarn.lock bun.lockb Cargo.lock poetry.lock Gemfile.lock composer.lock packages.lock.json; do pfw 2 Write file_path "$PF/$f"; done
+pfw 0 Edit file_path "$PF/package.json"
+pfw 0 Edit file_path "$PF/src/lockdown.cs"
+pfw 0 Edit file_path "$PF/src/Other.cs"
+# Migrations: committed ones are applied history; a new or still-untracked one may be edited.
+pfw 2 Edit file_path "$PF/src/Migrations/20240101_Init.cs"
+pfw 2 Write file_path "$PF/src/Migrations/20240101_Init.cs"
+pfw 0 Edit file_path "$PF/src/Migrations/20990101_Untracked.cs"
+pfw 0 Write file_path "$PF/src/Migrations/20990202_New.cs"
+pfw 0 Edit file_path "$PF/src/MigrationsHelper.cs"
+# Other write tools and tool names.
+pfw 2 MultiEdit file_path "$PF/.env"
+pfw 2 NotebookEdit notebook_path "$PF/.env"
+pfw 0 Read file_path "$PF/.env"
+pfw 0 Bash command "cat $PF/.env"
+# The message goes to stderr, names the file and tells Claude to ask the user.
+pf Edit file_path "$PF/.env" >/dev/null
+t "denial names the file on stderr"  'grep -q "\.env" "$W/pf.err"'
+t "denial tells Claude to ask you"   'grep -qi "ask the user" "$W/pf.err"'
+# Bad input must never break the session.
+t "empty input exits 0"   'printf "" | "$PROTECT" >/dev/null 2>&1'
+t "garbage input exits 0" 'printf "not json" | "$PROTECT" >/dev/null 2>&1'
+t "README testing table lists protect-files" 'grep -q "^| .protect-files. |" "$REPO/README.md"'
 fi
 
 # --- claude-agent.py ----------------------------------------------------------------------

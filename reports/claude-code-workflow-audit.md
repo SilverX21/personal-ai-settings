@@ -417,7 +417,7 @@ both reference, so they can't drift.
 |---|---|---|---|
 | `Explore` override, `model: haiku` | agent | cheap codebase sweeps | ✅ |
 | `ui-verifier` (Playwright MCP, `tools:` browser + Read) | agent | stops you pasting screenshots; returns a pass/fail + screenshot | ⬜ |
-| Protect-files hook (`.env`, `*.lock`, migrations already applied) | PreToolUse, exit 2 | rules that must never break → hooks, not CLAUDE.md | ⬜ |
+| Protect-files hook (`.env`, `*.lock`, migrations already applied) | PreToolUse, exit 2 | rules that must never break → hooks, not CLAUDE.md | ✅ `hooks/protect-files.sh` (35 checks), wired into `~/.claude/settings.json` under `hooks.PreToolUse` (2026-12-17). "Already applied" is approximated as "committed". |
 | Auto-format after edit (`dotnet format` on `.cs`, prettier on `.ts/.tsx`) | PostToolUse `Edit\|Write` | removes "fix formatting" turns | ⬜ |
 | Re-inject context after compaction (`git branch --show-current; git log -5 --oneline; cat .claude/RESUME.md`) | SessionStart matcher `compact` | keeps branch/WI after compaction | ⬜ |
 | Push guard (`Bash(git push *)` → ask) | permission `ask` rule | matches your real rule, deterministic | ✅ |

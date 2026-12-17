@@ -226,6 +226,7 @@ copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is i
 | `findings` | `fix-finding`'s `findings.py`: columns by header name, escaped and backticked pipes, open vs closed Status, one-cell `set-status` (other bytes, CRLF and a symlink kept), duplicate or unknown ids and a missing Status column fail without touching the file |
 | `ado-remote` | `ado-deliver`'s `ado_remote.py`: every Azure DevOps URL form parses to one org/project/repo, non-Azure remotes and names with shell characters fail, work item from branch name or commit text (not dates or versions), validated work item id and type, branch slug, Conventional Commit message |
 | `patch-benai-mods` | `tools/patch-benai-mods.sh` on made-up mod files: renames only the `/handoff` command (not the mod name or panel ids), a second run changes nothing, an unknown version or missing folder fails and patches nothing |
+| `protect-files` | `hooks/protect-files.sh`: blocks (exit 2) edits to `.env*` (not `.env.example` and friends), lockfiles and committed `Migrations/*.cs`; allows new or untracked migrations, other tools and bad input |
 | `runner` | `tools/test.sh`'s own section filter: unknown section exits 2, named sections run only their checks |
 
 Add a case when you fix a bug in one of these, so it stays fixed.
