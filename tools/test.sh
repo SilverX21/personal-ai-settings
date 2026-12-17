@@ -398,6 +398,17 @@ for sk in test-affected fix-finding ado-deliver; do
   t "$sk validates (tools/validate_skills.py)" 'python3 -I "$REPO/tools/validate_skills.py" "$REPO/skills/$sk" >"$W/v.out" 2>&1 || { cat "$W/v.out"; false; }'
 done
 t "validate_skills.py rejects a bad skill" 'mkdir -p "$W/bad skill" && printf "%s\n" "---" "name: other" "---" "run \`\${CLAUDE_SKILL_DIR}/scripts/nope.py\`" > "$W/bad skill/SKILL.md" && ! python3 -I "$REPO/tools/validate_skills.py" "$W/bad skill" >/dev/null 2>&1'
+CFM="$REPO/tools/check_frontmatter.py"
+t "no skill or agent frontmatter value breaks YAML (tools/check_frontmatter.py)" 'python3 -I "$CFM" "$REPO"/skills/*/SKILL.md "$REPO"/agents/*.md >"$W/v.out" 2>&1 || { cat "$W/v.out"; false; }'
+mkdir -p "$W/fm"
+printf "%s\n" "---" "argument-hint: [a] [b]" "---" > "$W/fm/list-then-text.md"
+printf "%s\n" "---" "description: Pick breadth: medium" "---" > "$W/fm/colon.md"
+printf "%s\n" "---" "description: a # b" "---" > "$W/fm/hash.md"
+printf "%s\n" "---" "argument-hint: \"[a] [b]\"" "description: 'Pick breadth: medium'" "model: [\"x, y\", z]" "tools: Read, Grep" "---" > "$W/fm/ok.md"
+for c in list-then-text colon hash; do t "check_frontmatter.py rejects $c" '! python3 -I "$CFM" "$W/fm/$c.md" >/dev/null 2>&1'; done
+t "check_frontmatter.py accepts quoted values and a whole flow list" 'python3 -I "$CFM" "$W/fm/ok.md"'
+t "check_frontmatter.py names the file and line" 'python3 -I "$CFM" "$W/fm/colon.md" 2>&1 | grep -q "colon.md:2"'
+t "README testing table lists tools/check_frontmatter.py" 'grep -q "^| .tools/check_frontmatter.py. |" "$REPO/README.md"'
 for v in "$REPO"/skills/*/scripts/validate_skill.py; do
   s="$(basename "$(dirname "$(dirname "$v")")")"
   t "$s validates" 'python3 -I "$v" >"$W/v.out" 2>&1 || { cat "$W/v.out"; false; }'

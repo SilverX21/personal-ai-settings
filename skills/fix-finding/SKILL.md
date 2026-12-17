@@ -1,7 +1,7 @@
 ---
 name: fix-finding
 description: Fix code-review findings test-first, one id at a time, and update their Status. Use when asked to fix findings from a review table or review file.
-argument-hint: [finding ids] [review file]
+argument-hint: "[finding ids] [review file]"
 disable-model-invocation: true
 effort: high
 metadata:

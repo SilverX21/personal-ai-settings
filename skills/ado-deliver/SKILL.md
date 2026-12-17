@@ -1,7 +1,7 @@
 ---
 name: ado-deliver
 description: Commit staged changes to an Azure DevOps repo with a linked work item, push, and open a pull request. Use only when the user types /ado-deliver.
-argument-hint: [work-item id | new] [--type <work item type>]
+argument-hint: "[work-item id | new] [--type <work item type>]"
 disable-model-invocation: true
 allowed-tools: Bash(az account show*) Bash(az extension show *) Bash(az repos show *) Bash(az boards work-item show *) Bash(git checkout -b *)
 ---

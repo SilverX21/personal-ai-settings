@@ -266,9 +266,9 @@ Part C: Check
   2. `/hooks` → remove entries of the ones you dropped (or edit `~/.claude/settings.json` → `hooks`).
   3. Back up first: `cp ~/.claude/settings.json ~/.claude/settings.json.bak-$(date +%Y%m%d)`.
 
-### 4.3 🟡 Skill sprawl
+### 4.3 ✅ Skill sprawl
 
-> **Partly done:** 31 user skills, 27 IoT skills, 0 duplicated; `skillOverrides` down to 9 + 15 (user) and 5 (IoT). Handoff (2026-12-16): both kept on purpose; the mod's command renamed `/handoff` → `/handoff-now` by `tools/patch-benai-mods.sh` so they no longer clash (see `upstream.md`). Open: `/doctor` not checked.
+> **Partly done:** 31 user skills, 27 IoT skills, 0 duplicated; `skillOverrides` down to 9 + 15 (user) and 5 (IoT). Handoff (2026-12-16): both kept on purpose; the mod's command renamed `/handoff` → `/handoff-now` by `tools/patch-benai-mods.sh` so they no longer clash (see `upstream.md`). `/doctor` run on 2026-12-17. Applied: the 5 Copilot-format agents (`DocsExplorer`, `plan-*`) re-linked to their converted copies in `.build/agents/`, because the old links pointed at the sources, whose `model:` list Claude Code can't read, so they ran on Opus (now `plan-explorer` Haiku, the rest Sonnet); 3 frontmatter values quoted (`ado-deliver`, `fix-finding` `argument-hint`; `Explore` description), with `tools/check_frontmatter.py` to catch more; `skillOverrides: off` for `humanizer` (the plugin copy stays), `rex`, 3 unused `vercel-*` skills and `web-design-guidelines`; `travel-partner@synced` and `plan-master@synced` disabled (the repo versions stay); the graphify note in `~/.claude/CLAUDE.md` removed and `~/AGENTS.md`'s graphify rules made conditional on a `graphify-out/` folder. ⛔ Won't do: turning off the manual-only `ask-matt`, `chief-of-staff`, `wayfinder`. Left to the user: `claude update` (2.1.349 → 2.1.351; background updates are off).
 
 - **Finding:** 78 user skills + 64 IoT project skills; **38 duplicated** in both places; ~70 entries in two
   `skillOverrides: off` lists; 10 benai mods; 3 handoff tools (`handoff`, `claude-handoff`, handoff mod).
