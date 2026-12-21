@@ -63,6 +63,7 @@ My lock file has 38 of the 40: missing `perfect-docs` and `software-factory` (bo
 | --- | --- |
 | Leonxlnx/taste-skill | design-taste-frontend |
 | ayghri/i-have-adhd | i-have-adhd |
+| blader/humanizer | humanizer |
 | cloudflare/security-audit-skill | security-audit |
 | hashicorp/agent-skills | aws-ami-builder, azure-image-builder, azure-verified-modules, new-terraform-provider, provider-actions, provider-docs, provider-resources, provider-test-patterns, push-to-registry, refactor-module, terraform-search-import, terraform-stacks, terraform-style-guide, terraform-test |
 | microsoft/azure-skills | airunway-aks-setup, appinsights-instrumentation, azure-ai, azure-aigateway, azure-app-onboard, azure-app-onboard-prereq, azure-appservice-deploy, azure-cloud-migrate, azure-compliance, azure-compute, azure-deploy, azure-diagnostics, azure-enterprise-infra-planner, azure-kubernetes, azure-kusto, azure-messaging, azure-prepare, azure-quotas, azure-reliability, azure-resource-lookup, azure-resource-visualizer, azure-storage, azure-upgrade, azure-validate, discover-azure-skills, entra-agent-id, entra-app-registration, microsoft-foundry |
@@ -74,6 +75,21 @@ My lock file has 38 of the 40: missing `perfect-docs` and `software-factory` (bo
 | vercel-labs/skills | find-skills |
 
 Not in the lock file: `graphify` (own install), `caveman` (plugin marketplace), `web-design-guidelines` (installed outside `npx skills`; Vercel-authored, source repo unconfirmed).
+
+## Claude Code plugins
+
+Installed with `/plugin` from these marketplaces (checked 2026-12-21). Ben AI mods have their own section below.
+
+| Plugin | Marketplace repo | Version | What it is |
+| --- | --- | --- | --- |
+| caveman | JuliusBrussee/caveman | | Caveman skills and agents |
+| humanizer | blader/humanizer | 5.0.0 | Same skill as the `npx skills` one (duplicate, see below) |
+| i-have-adhd | ayghri/i-have-adhd | 0.5.0 | Same skill as the `npx skills` one (duplicate, see below) |
+| next-steps | anthropics/claude-plugins-community | 1.0.0 | Hook, not a skill: suggests up to three next prompts after each turn |
+| ui-ux-pro-max | nextlevelbuilder/ui-ux-pro-max-skill | 2.15.0 | UI/UX design skill: styles, palettes, font pairings, UX guidelines |
+
+Duplicates: `humanizer` and `i-have-adhd` are installed both as a plugin and with `npx skills`,
+so each loads twice (`humanizer` and `humanizer:humanizer`). Keep one install of each.
 
 ## Agents
 
