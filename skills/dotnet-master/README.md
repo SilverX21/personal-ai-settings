@@ -1,22 +1,15 @@
-# .NET Master — Claude Code plugin
+# .NET Master for Claude Code
 
-A self-contained Claude Code **plugin** for .NET / C# work. One folder bundles everything:
-
-- the **skill** that holds all the standards,
-- **five subagents** that each own a stage of the workflow,
-- **deterministic hooks** that enforce the standards on every edit,
-- the **`scaffold-feature`** skill that runs the whole pipeline.
-
-It loads in place as a **skills-directory plugin** (no marketplace, no install step): the folder
-lives under `~/.claude/skills/` and is promoted to a plugin by its `.claude-plugin/plugin.json`
-manifest.
+`SKILL.md` and `references/` contain the .NET standards. This directory also includes
+five optional specialist agents, a `scaffold-feature` workflow and plugin hook definitions.
+Which components are available depends on how Claude Code loads the directory.
 
 ## Scope — .NET only
 
-This plugin operates **on** .NET projects. A .NET repo legitimately contains TypeScript,
+These standards apply to .NET projects. A .NET repo legitimately contains TypeScript,
 SQL, YAML, Dockerfiles and Terraform; those are read when they explain how the .NET
-project builds or deploys, and are **never** analyzed, formatted, or linted by this
-plugin.
+project builds or deploys, and are **never** analyzed, formatted, or linted under these
+standards.
 
 | Layer                                | Boundary                                                                                                                                                                           |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,33 +21,32 @@ plugin.
 Exclusions match **directory segments**, never substrings — `grep -v "bin\|obj\|Tests"`
 silently drops `WebinarService.cs` and `ProtestsController.cs`.
 
-## Namespacing — what you type
+## Repository links and plugin names
 
-Because everything is bundled in a plugin, all components are addressed under the
-`dotnet-master:` namespace:
+- **Repository links.** The repository installer links `~/.claude/skills/dotnet-master`
+  to this directory. The skill declares `dotnet-master`. The five role cards request that
+  bare name in their frontmatter. The installer treats each agent as a separate item.
+- **Plugin discovery.** A session may list namespaced entries such as
+  `dotnet-master:scaffold-feature` or `dotnet-master:dotnet-master`. Use the names
+  actually listed in that session. A bare skill and a namespaced workflow can coexist.
 
-| Component | How you reference it                                                                                                   |
-| --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Skills    | `dotnet-master:dotnet-master` (standards) · `dotnet-master:scaffold-feature` (pipeline) — auto-load by description too |
-| Agents    | `@agent-dotnet-master:dotnet-architect` (and the other four)                                                           |
+The manifest describes the bundle. Check the active session separately for agent
+availability, hook registration and the source of the skill that ran.
 
 ## Design principle — one source of truth
 
 All coding standards (stack, versions, C# style, naming, async, EF Core, error handling,
 logging, security defaults, anti-patterns) live in **one place**: the `dotnet-master` skill.
 
-The agents do **not** repeat those standards. Each agent preloads the skill via its
-frontmatter and adds only its own role-specific workflow:
+Each specialist requests the same standards through its frontmatter.
 
 ```yaml
 skills:
   - dotnet-master
 ```
 
-> **Why:** standards used to be copy-pasted across six files and had already drifted
-> (Moq vs not, `ct` vs `cancellationToken`, package-name typos). With one source, a change
-> like "drop Moq" happens once and every agent picks it up. Edit standards in the skill —
-> never in an agent file.
+Keep role-specific steps in the agent files. Put shared decisions in the skill or
+its references so a change applies to all five roles.
 
 ## The pipeline
 
@@ -96,12 +88,12 @@ of 300 files but reads as complete is worse than no review.
 The reviewer defers the full standards checklist to the skill, and deep security to
 `dotnet-security`, so nothing is duplicated.
 
-Run the whole pipeline in one shot by invoking the `dotnet-master:scaffold-feature` skill (describe the feature).
+When the workflow and all five agents are available, invoke the listed `scaffold-feature` entry with a feature description.
 
 ## Hooks — deterministic enforcement
 
-The skill's standards are also enforced automatically. Hooks are wired in `hooks/hooks.json`
-and run the scripts in `scripts/` (paths use `${CLAUDE_PLUGIN_ROOT}`):
+When the plugin hooks are active, `hooks/hooks.json` runs the following scripts
+from `scripts/` via `${CLAUDE_PLUGIN_ROOT}`.
 
 | Hook                           | Event · matcher                          | What it does                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,18 +109,18 @@ and run the scripts in `scripts/` (paths use `${CLAUDE_PLUGIN_ROOT}`):
 | `DOTNET_MASTER_FORMATTER`  | `csharpier` · `none` · `dotnet-format` (default). Unset auto-prefers CSharpier when it's a global tool.                                                        |
 | `DOTNET_MASTER_SKIP_RULES` | Comma list of lint rules to disable, e.g. `result,configureawait`. Use `result` in a codebase with its own `Result` type whose `.Result` member is legitimate. |
 
-> Hooks fire on their events whenever the plugin is **enabled** — not only when the skill is
-> invoked. `format.sh` and `lint-antipatterns.sh` gate on `is_csharp_source()`, so they
+> Active hooks respond to their configured events independently of skill invocation.
+> `format.sh` and `lint-antipatterns.sh` gate on `is_csharp_source()`, so they
 > no-op on every other language and on generated/build output. All three fail open: a
 > missing `jq` exits 0 rather than breaking the session.
 
 ## Install layout
 
 ```
-~/.claude/skills/dotnet-master/        ← the plugin (loads in place as dotnet-master@skills-dir)
+~/.claude/skills/dotnet-master/        ← repository link
 ├── .claude-plugin/
-│   └── plugin.json                     # manifest — promotes this folder to a plugin
-├── SKILL.md                            # the skill (→ dotnet-master:dotnet-master)
+│   └── plugin.json                     # plugin manifest
+├── SKILL.md                            # standards skill
 ├── references/                         # loaded on demand; SKILL.md says when
 │   ├── antipatterns.md                 # full anti-patterns list
 │   ├── csharp-14.md                    # C# 14 language features
@@ -152,51 +144,32 @@ and run the scripts in `scripts/` (paths use `${CLAUDE_PLUGIN_ROOT}`):
 │   └── lint-antipatterns.sh
 ├── skills/
 │   └── scaffold-feature/
-│       └── SKILL.md                    # → dotnet-master:scaffold-feature
+│       └── SKILL.md                    # optional workflow
 └── README.md
 ```
 
-After changing `hooks/`, `agents/`, or `skills/`, run `/reload-plugins` (or restart Claude
-Code) to pick them up. Edits to `SKILL.md` take effect immediately.
+## Maintenance
 
-> **Note:** the old do-everything `dotnet-master` _agent_ was removed — it overlapped the
-> skill and the five specialists. If you still have `agents/dotnet-master.md`, delete it.
-
-## How to invoke
-
-- `@agent-dotnet-master:dotnet-architect <task>` — call an agent directly
-- the `dotnet-master:scaffold-feature` skill — run the full pipeline
-- `/plugin` — enable/disable the plugin and view its components
-- Or let the main session delegate via the Task tool when a task matches an agent's description
-
-## Maintaining it
-
-- **Change a standard?** Edit `SKILL.md` only.
-- **Change a workflow?** Edit the relevant `agents/*.md` file, then `/reload-plugins`.
-- **Change enforcement?** Edit `scripts/*.sh` or `hooks/hooks.json`, then `/reload-plugins`.
-- **Adding an agent?** Drop it in `agents/`, give it `skills: - dotnet-master` and `requires: dotnet-master`,
-  keep it role-specific only.
-- **Validate after changes:** `claude plugin validate ~/.claude/skills/dotnet-master`.
-
-## Smoke test (confirm agents actually load the skill)
-
-Subagents don't inherit skills automatically — they preload them from the `skills:` frontmatter.
-Verify the wiring in two steps.
-
-**1. Config check.** `/agents` no longer exists. In a normal terminal, confirm the agents load:
+Edit shared defaults in `SKILL.md` and detailed examples in `references/`. Keep the
+reference index in sync. Run the focused checks from the repository root.
 
 ```sh
-claude -p hi --output-format stream-json --verbose --max-turns 1 | grep -o '"agents":\[[^]]*\]'
+python3 -B -m unittest discover -s tests -p test_dotnet_standards.py -v
 ```
 
-Expected: the five `dotnet-master:dotnet-*` agents. Then confirm each agent file preloads the
-skill: `grep -A1 '^skills:' ~/.claude/skills/dotnet-master/agents/*.md` shows `- dotnet-master`
-for all five. Confirm `/plugin` shows `dotnet-master` enabled with its skill, agents, hooks,
-and command.
+## Fresh-session verification
 
-**2. Behavioral probe.** The agents no longer contain the standards, so ask an agent something
-whose answer lives **only in the skill**. If it answers with the skill's specifics, the skill
-loaded. Good probes:
+1. Start a fresh Claude Code session outside this repository. Record the advertised
+   skill names and available agents. For a plugin installation, inspect the enabled
+   components separately. Only try the pipeline if all five specialists are available.
+2. Ask for the loaded skill path and the reference used. Compare the resolved path
+   with the intended source. If the runtime exposes no path, record selection as
+   unverified. A matching answer alone cannot identify a copy.
+3. Try these read-only probes with registered agents. Ask them to describe their
+   approach without modifying files.
+
+- Ask `dotnet-implementer` how it would handle a .NET 8 project using C# 12.
+  Expect it to preserve the target and avoid C# 14 features.
 
 - Ask `dotnet-implementer`: _"Set up Serilog console logging for this API."_
   - ✅ Pass: it uses the format `[{Level:u3}] {Timestamp:yyyy-MM-dd HH:mm:ss} - {Message:lj}...`
@@ -219,11 +192,5 @@ loaded. Good probes:
   - ✅ Pass: declines — out of scope, it is not a .NET artifact.
   - ❌ Fail: starts reformatting `.ts` files.
 
-Because a subagent returns only its final summary, phrase the probe so the answer shows up in
-that summary (the prompts above do).
-
-**If a probe fails:** the skill isn't being loaded. Re-check the plugin is enabled, that the
-skill resolves as `dotnet-master:dotnet-master`, and that the config check above passes, then
-re-run. As a fallback you can add an explicit line to the agent body ("Load and follow the
-`dotnet-master:dotnet-master` skill first"), but the frontmatter field is the documented
-mechanism and should be enough.
+If a probe fails, check the selected copy, the agent’s skill declaration and
+project-specific instructions before changing any registration.

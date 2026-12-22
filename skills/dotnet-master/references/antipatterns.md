@@ -47,7 +47,7 @@
 ## ASP.NET / Web API Specific
 - ❌ **Fat Controllers** — move business logic to services/handlers
 - ❌ **Returning Domain Entities from Controllers** — use DTOs/records
-- ❌ **No Input Validation** — always use FluentValidation
+- ❌ **No Input Validation** — validate untrusted input at the boundary using the project’s validation approach
 - ❌ **Ignoring Cancellation Tokens** — pass them everywhere
 - ❌ **N+1 Queries** — use Include or projections
 - ❌ **Over-fetching with EF Core** — project to DTOs with Select + records

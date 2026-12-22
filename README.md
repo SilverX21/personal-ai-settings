@@ -226,8 +226,12 @@ copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is i
 | `findings` | `fix-finding`'s `findings.py`: columns by header name, escaped and backticked pipes, open vs closed Status, one-cell `set-status` (other bytes, CRLF and a symlink kept), duplicate or unknown ids and a missing Status column fail without touching the file |
 | `ado-remote` | `ado-deliver`'s `ado_remote.py`: every Azure DevOps URL form parses to one org/project/repo, non-Azure remotes and names with shell characters fail, work item from branch name or commit text (not dates or versions), validated work item id and type, branch slug, Conventional Commit message |
 | `patch-benai-mods` | `tools/patch-benai-mods.sh` on made-up mod files: renames only the `/handoff` command (not the mod name or panel ids), a second run changes nothing, an unknown version or missing folder fails and patches nothing |
-| `protect-files` | `hooks/protect-files.sh`: blocks (exit 2) edits to `.env*` (not `.env.example` and friends), lockfiles and committed `Migrations/*.cs`; allows new or untracked migrations, other tools and bad input |
+| `protect-files` | Direct edits to secret env files, lockfiles, Terraform state and migrations in Git HEAD. Covers path aliases, malformed events, missing runtime, templates, staged additions and EF Core snapshots. |
 | `runner` | `tools/test.sh`'s own section filter: unknown section exits 2, named sections run only their checks |
+
+Keep `hooks/protect-files.sh` and `hooks/protect_files.py` together. Register the executable shell script for Claude PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit`. It runs Python 3 in isolated mode and uses Git for migration history. Run `./tools/test.sh protect-files` to check both suites in temporary directories.
+
+The hook checks the requested and resolved paths case-insensitively. It allows env templates with example, sample, template or dist suffixes, new migrations and generated `*ModelSnapshot.cs` files. Invalid edit events, unresolved loops and runtime failures block with exit 2. This check covers direct edit tools only. Shell commands, reads and writes by other processes require separate controls.
 
 Add a case when you fix a bug in one of these, so it stays fixed.
 

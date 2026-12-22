@@ -341,6 +341,7 @@ PF="$W/pf"; mkdir -p "$PF/src/Migrations" "$PF/new"
 git -C "$PF" init -q
 touch "$PF/src/Migrations/20240101_Init.cs" "$PF/src/Migrations/Snapshot.cs" "$PF/src/Other.cs"
 git -C "$PF" add src/Migrations/20240101_Init.cs src/Other.cs
+git -C "$PF" -c user.name=Fixture -c user.email=test@example.invalid -c core.hooksPath=/dev/null commit -qm "Initial migration" || exit 1
 touch "$PF/src/Migrations/20990101_Untracked.cs"
 pf() { # <tool> <key> <path> -> exit code of the hook
   jq -n --arg t "$1" --arg k "$2" --arg v "$3" --arg c "$PF" '{tool_name:$t, cwd:$c, tool_input:{($k):$v}}' \
@@ -369,9 +370,9 @@ pfw 0 Bash command "cat $PF/.env"
 pf Edit file_path "$PF/.env" >/dev/null
 t "denial names the file on stderr"  'grep -q "\.env" "$W/pf.err"'
 t "denial tells Claude to ask you"   'grep -qi "ask the user" "$W/pf.err"'
-# Bad input must never break the session.
-t "empty input exits 0"   'printf "" | "$PROTECT" >/dev/null 2>&1'
-t "garbage input exits 0" 'printf "not json" | "$PROTECT" >/dev/null 2>&1'
+t "empty input blocks" 'printf "" | "$PROTECT" >/dev/null 2>&1; [ "$?" = 2 ]'
+t "garbage input blocks" 'printf "not json" | "$PROTECT" >/dev/null 2>&1; [ "$?" = 2 ]'
+t "file policy regression suite" 'python3 -B "$REPO/tests/test_protect_files.py"'
 t "README testing table lists protect-files" 'grep -q "^| .protect-files. |" "$REPO/README.md"'
 fi
 

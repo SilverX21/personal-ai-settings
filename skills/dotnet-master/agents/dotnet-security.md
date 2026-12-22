@@ -195,7 +195,7 @@ public record CreatePlayerRequest(string Name, string Email);
 ```
 
 - [ ] All endpoints use explicit request DTOs/records — never bind to domain entities
-- [ ] FluentValidation applied on every request record
+- [ ] Every request is validated at the boundary, including invalid and missing input
 - [ ] String length limits set — no unbounded input
 - [ ] Email, URL, phone validated with appropriate validators
 - [ ] Numeric ranges validated — no negative IDs, no astronomical values

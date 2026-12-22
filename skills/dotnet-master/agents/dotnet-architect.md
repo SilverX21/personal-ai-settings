@@ -111,11 +111,11 @@ public interface IPlayerRepository
     Task<Guid> CreateAsync(CreatePlayerRequest request, CancellationToken cancellationToken);
 }
 
-// ✅ Service interface
+// Service interface using the default result type. Keep an existing solution’s result convention.
 public interface IPlayerService
 {
-    Task<Result<PlayerDto>> GetPlayerAsync(Guid id, CancellationToken cancellationToken);
-    Task<Result<Guid>> CreatePlayerAsync(CreatePlayerRequest request, CancellationToken cancellationToken);
+    Task<ErrorOr<PlayerDto>> GetPlayerAsync(Guid id, CancellationToken cancellationToken);
+    Task<ErrorOr<Guid>> CreatePlayerAsync(CreatePlayerRequest request, CancellationToken cancellationToken);
 }
 ```
 

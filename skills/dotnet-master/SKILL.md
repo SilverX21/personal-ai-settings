@@ -299,7 +299,7 @@ GET /api/v2/players
 
 ### Always
 - Return `ProblemDetails` for errors (RFC 7807)
-- Use `FluentValidation` for input validation — never trust the client
+- Validate every request at the boundary. Follow the project’s validation approach (see Stack defaults).
 - Document with **OpenAPI + Scalar**
 - Use **records** for all request bodies
 - Implement `/health` and `/ready` health checks
@@ -391,7 +391,7 @@ Log.Logger = new LoggerConfiguration()
     .CreateLogger();
 
 // ✅ Structured logging always
-Log.Information("Player {PlayerId} created with email {Email}", id, email);
+Log.Information("Player {PlayerId} created", id);
 
 // ❌ Never log sensitive data
 // No tokens, passwords, or PII in logs
@@ -401,7 +401,16 @@ Log.Information("Player {PlayerId} created with email {Email}", id, email);
   - e.g. `[ERR] 2026-06-26 13:30:31 - Failed to load player` followed by the exception on the next line
 - Seq → structured JSON (queryable)
 - **OpenTelemetry** for distributed tracing
-- Always log **Correlation IDs**
+- Always log **Correlation IDs**. With `Microsoft.Extensions.Logging.ILogger`, use a
+  scope to carry a request ID across related entries. Enable scope capture in the provider.
+
+```csharp
+using (logger.BeginScope("Request {RequestId}", requestId))
+{
+    logger.LogInformation("Player {PlayerId} created", id);
+}
+```
+
 - Use correct log levels: Trace/Debug/Info/Warning/Error/Critical
 
 ---
