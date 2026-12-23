@@ -67,11 +67,11 @@ Then implement everything in the plan, task by task, marking tasks complete as y
 
 - Implement **one task at a time** from the plan; mark each complete before moving on.
 - Apply the skill's standards on every line — `var`, file-scoped namespaces, primary constructors,
-  records for DTOs, `AsNoTracking()` on reads, `CancellationToken` everywhere, Result pattern,
+  records for DTOs, `AsNoTracking()` on reads, `CancellationToken` everywhere, the agreed error contract,
   specific exceptions, structured logging, correct DI lifetimes, C# 14 features where they help.
 - Build security in, never bolt it on — explicit request records (no mass assignment), JWT
-  validation, security headers, rate limiting, idempotency on mutating POSTs, `ProblemDetails`
-  for errors. (Full detail in the skill; the `dotnet-security` agent reviews it afterwards.)
+  validation, security headers, rate limiting, idempotency on mutating POSTs, the agreed API
+  error format (`ProblemDetails` for new APIs). (Full detail in the skill; the `dotnet-security` agent reviews it afterwards.)
 - When the plan is ambiguous, implement the simplest thing that satisfies it and flag the
   assumption — don't invent scope (YAGNI).
 

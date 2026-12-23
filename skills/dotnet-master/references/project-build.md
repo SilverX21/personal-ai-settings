@@ -78,7 +78,8 @@ of "builds in the API, fails in Tests".
 </Project>
 ```
 
-Projects then reference without a version: `<PackageReference Include="ErrorOr" />`.
+This example assumes the solution already chose ErrorOr. Skip both entries for a custom
+`Result<T>`. Projects using ErrorOr reference it without a version: `<PackageReference Include="ErrorOr" />`.
 
 ### Pin the SDK
 

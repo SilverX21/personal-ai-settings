@@ -131,7 +131,7 @@ public async Task Endpoint_WhenCalledTooManyTimes_Returns429()
 - [ ] Unauthorized role/scope returns `403`
 - [ ] Invalid JWT (expired, wrong sig, `alg:none`) returns `401`
 - [ ] Mass assignment — extra request fields are ignored
-- [ ] Input validation — malformed data returns `400` with `ProblemDetails`
+- [ ] Input validation — verify the agreed status and error body for malformed data (default `400` with `ProblemDetails`)
 - [ ] SQL injection attempt is safely handled (EF/Dapper parameterize)
 - [ ] Rate limiting returns `429` when threshold exceeded
 - [ ] Error responses never leak stack traces or internal details
@@ -302,7 +302,7 @@ CreatePlayerAsync_WithNullRequest_ThrowsArgumentNull  ✅
 - Service logic
 - Domain rules
 - Validation
-- Result pattern outcomes
+- Expected failures under the existing contract or chosen result pattern
 
 **Integration tests cover:**
 - HTTP status codes

@@ -312,7 +312,7 @@ _logger.LogInformation("Token: {Token}", jwtToken);
 - [ ] No passwords logged at any level
 - [ ] No full email addresses logged (use ID instead)
 - [ ] No PII logged — GDPR/compliance risk
-- [ ] No internal exception details in API responses — `ProblemDetails` only
+- [ ] No internal exception details in any API response, including `ProblemDetails`
 - [ ] No stack traces in production responses
 - [ ] Connection strings not logged on startup
 - [ ] `appsettings` values not dumped to logs

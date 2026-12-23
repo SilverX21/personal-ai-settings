@@ -1,6 +1,16 @@
-## Error Handling — ErrorOr
+## Error Handling
 
-Business/domain failures are **values, not exceptions**. Use `ErrorOr<T>` end-to-end.
+Preserve the existing error contract, including response DTOs, domain exceptions
+and their HTTP mappings. If project rules and implementation disagree, explain
+the conflict and ask before migrating. Never remove an existing type or add a
+package just to match an example.
+
+For new solutions, choose one result pattern. Default to `ErrorOr<T>` when
+approved. Choose a minimal custom `Result<T>` if preferred or if dependencies
+are restricted. In either pattern, return expected failures as values and
+map them to HTTP at the API boundary.
+
+### ErrorOr example
 
 ```csharp
 // ✅ Domain errors as static definitions
@@ -45,53 +55,57 @@ public static class ErrorOrHttpExtensions
 }
 ```
 
-- **Never throw for business flow control** — no `PlayerNotFoundException`, no `DuplicateEmailException`
-- Exceptions are for the **unexpected only** — infrastructure failures and bugs
-- **One result type per solution.** The rule is consistency, not the brand.
+### Dependency-free Result<T>
 
-### When `ErrorOr` isn't available
-
-Some projects can't take the dependency — an approval process, an air-gapped feed, a
-policy against third-party packages. That's a legitimate reason to hand-roll, and the
-fallback is a **minimal** result type, not a framework.
+This .NET 8 example uses factory methods so a default-initialized value cannot
+masquerade as success. Use a stable domain code and a client-safe description.
 
 ```csharp
-public readonly record struct Error(string Code, string Description);
+public sealed record Error(string Code, string Description);
 
-public readonly struct Result<T>
+public sealed class Result<T> where T : notnull
 {
     private readonly T? _value;
-    private Result(T value)   { _value = value; Error = null; IsError = false; }
-    private Result(Error err) { _value = default; Error = err; IsError = true; }
+    private readonly Error? _error;
 
-    public bool IsError { get; }
-    public Error? Error { get; }
-    public T Value => IsError
-        ? throw new InvalidOperationException("No value on a failed result.")
-        : _value!;
+    private Result(T? value, Error? error) => (_value, _error) = (value, error);
 
-    public static Result<T> Ok(T value)     => new(value);
-    public static Result<T> Fail(Error err) => new(err);
+    public static Result<T> Ok(T value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return new(value, null);
+    }
 
-    public static implicit operator Result<T>(T value)   => Ok(value);
-    public static implicit operator Result<T>(Error err) => Fail(err);
+    public static Result<T> Fail(Error error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentException.ThrowIfNullOrWhiteSpace(error.Code);
+        ArgumentException.ThrowIfNullOrWhiteSpace(error.Description);
+        return new(default, error);
+    }
 
     public TOut Match<TOut>(Func<T, TOut> onSuccess, Func<Error, TOut> onError) =>
-        IsError ? onError(Error!.Value) : onSuccess(_value!);
+        _error is null ? onSuccess(_value!) : onError(_error);
 }
 ```
 
-Keep it to that shape: implicit conversions so returns stay terse, and `Match` so
-endpoints map to `ProblemDetails` the same way. **Don't** grow it into a full monad —
-no `Bind`, `Then`, `Tap`, or `Map` chains unless the codebase genuinely uses them.
+Return `Result<PlayerDto>.Ok(player.ToDto())` or
+`Result<PlayerDto>.Fail(new Error("Player.NotFound", "Player was not found."))`.
+Keep the mapping in the API layer and reuse it across endpoints.
 
-**Decide once, at the solution level.** Two result types in one codebase is worse than
-either alone. If `ErrorOr` is already present, use it and delete the hand-rolled one.
+```csharp
+return result.Match<IResult>(player => Results.Ok(player), error => error.Code switch
+{
+    "Player.NotFound" => Results.Problem(statusCode: 404, title: error.Description),
+    "Player.Duplicate" => Results.Problem(statusCode: 409, title: error.Description),
+    _ => Results.Problem(statusCode: 500)
+});
+```
 
-### Exceptions — the unexpected only
+### Exceptions in result-based solutions
 
-Anything a caller could reasonably expect is an `Error` value. Exceptions are for
-programmer mistakes, broken invariants, and infrastructure failures.
+Reserve exceptions for unexpected failures, programmer errors and broken
+invariants. Return an error for expected outcomes such as a missing player.
 
 ```csharp
 // ✅ Specific, and only for the genuinely exceptional
@@ -111,15 +125,14 @@ throw new PlayerNotFoundException(id);              // business flow → PlayerE
 catch (Exception ex) { /* swallowed */ }
 ```
 
-- **No custom exceptions for domain errors** — "not found" is an `Error`, not a `throw`
 - **Don't catch what you can't handle** — let it reach the global handler
 - **Log then rethrow, OR handle** — never both, or you double-log
 
 ### Global exception middleware
 
-Use `IExceptionHandler` (net8.0+) registered via `AddExceptionHandler`, or
+Keep existing middleware and response formats. For new APIs, use `IExceptionHandler` (net8.0+) registered via `AddExceptionHandler`, or
 `UseExceptionHandler` on older targets.
 
-- One place maps unhandled exceptions to `ProblemDetails`
+- Map unhandled exceptions centrally using the agreed response format
 - Map per exception type; never leak stack traces or internal detail to clients
 - Return `500` for the genuinely unexpected — a handled business failure never gets here

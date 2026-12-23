@@ -70,9 +70,9 @@ not defects.
 - **KISS** — the simplest design that satisfies the requirement
 - **YAGNI** — no speculative extensibility, no abstraction with one implementation
 - **DRY** — with judgment; some duplication beats the wrong abstraction
-- **Fail Fast** — validate at trust boundaries and reject bad input immediately. *How* you
-  report the failure depends on the layer: expected/business failures return `ErrorOr`,
-  programmer errors and broken invariants throw (see `references/error-handling.md`).
+- **Fail Fast** — validate at trust boundaries and reject bad input immediately.
+  Preserve the existing error contract for business failures. Throw for programmer
+  errors and broken invariants (see `references/error-handling.md`).
 - **Boy Scout Rule** — scoped to the files the task already touches
 
 ### Avoid over-engineering
@@ -94,7 +94,7 @@ Sensible defaults, **not requirements** — a project's existing choices win.
 | Database | PostgreSQL or SQL Server | Whatever the project already uses |
 | Logging | `Microsoft.Extensions.Logging` | Serilog when structured sinks are needed |
 | Validation | FluentValidation, or `IValidatableObject` / DataAnnotations for simple cases | |
-| Result type | `ErrorOr` | Or a minimal hand-rolled `Result<T>` if the dependency isn't allowed — one type per solution |
+| Result type | `ErrorOr` | Choose a minimal custom `Result<T>` for a dependency-free solution |
 | Resilience | `Microsoft.Extensions.Http.Resilience` | Wraps Polly; prefer it over raw Polly for HTTP |
 | Testing | xUnit + NSubstitute + Testcontainers | See `references/testing.md` |
 
@@ -298,7 +298,7 @@ GET /api/v2/players
 - `500 Internal Server Error`
 
 ### Always
-- Return `ProblemDetails` for errors (RFC 7807)
+- Preserve the API error format. Default to `ProblemDetails` for new APIs.
 - Validate every request at the boundary. Follow the project’s validation approach (see Stack defaults).
 - Document with **OpenAPI + Scalar**
 - Use **records** for all request bodies
@@ -307,9 +307,16 @@ GET /api/v2/players
 
 ---
 
-## Error Handling — ErrorOr
+## Error Handling
 
-Full rules: `references/error-handling.md`. Load when writing or reviewing error handling, ErrorOr results, exceptions, ProblemDetails.
+Read `references/error-handling.md` before designing or reviewing error handling.
+Check the affected interfaces, callers and tests first. Preserve existing response
+types, exceptions and HTTP mappings. If documentation conflicts with the code,
+flag the difference and ask before changing the contract.
+
+For a new solution, default to `ErrorOr<T>` when approved or choose a minimal
+custom `Result<T>` by preference or dependency policy. Use one result pattern.
+Examples below assume ErrorOr unless stated otherwise.
 
 ---
 
@@ -446,7 +453,7 @@ must earn its place. An existing project's choices always win over this table.
 
 | Purpose | Default | In the box already? |
 |---|---|---|
-| Result pattern | **ErrorOr**; a minimal hand-rolled `Result<T>` when it can't be referenced | no |
+| Result pattern | **ErrorOr** or a minimal custom `Result<T>` | no |
 | Validation | FluentValidation | DataAnnotations covers simple cases |
 | Logging | `Microsoft.Extensions.Logging`; Serilog for richer sinks | yes |
 | Tracing / metrics | OpenTelemetry | yes (`System.Diagnostics`) |
@@ -523,8 +530,8 @@ See full list in references/antipatterns.md
 - ❌ Long-lived `DbContext`
 - ❌ Static everything — makes testing hell
 - ❌ Service Locator pattern — use constructor injection
-- ❌ *Two* result types in one solution — pick one (`ErrorOr`, else a minimal custom `Result<T>`)
-- ❌ Exceptions for business flow control — return an `Error`
+- ❌ *Two* result types in one solution — reuse the established type
+- ❌ Throwing for expected failures in a result-based contract
 - ❌ Wildcard or prerelease NuGet versions — pin the latest stable
 
 ---
@@ -806,7 +813,7 @@ Load on demand — not part of the baseline context.
 - `references/antipatterns.md` — full anti-patterns list (load for code review)
 - `references/csharp-14.md` — C# 14 language features (load when using them)
 - `references/dotnet-cli.md` — dotnet CLI cheat sheet (load for CLI, EF, user-secrets commands)
-- `references/error-handling.md` — ErrorOr results, exceptions, ProblemDetails (load when writing or reviewing error handling)
+- `references/error-handling.md` — ErrorOr, custom results, exceptions, ProblemDetails (load when writing or reviewing error handling)
 - `references/project-build.md` — csproj, Directory.Build.props, Directory.Packages.props, global.json, NuGet, analyzers, packaging (load for project and build config)
 - `references/testing.md` — xUnit v3, NSubstitute, Testcontainers, Shouldly (load when writing or reviewing tests)
 - `references/time.md` — dates, times, time zones, clocks, timers (load when handling time)

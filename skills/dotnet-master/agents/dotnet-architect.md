@@ -111,7 +111,7 @@ public interface IPlayerRepository
     Task<Guid> CreateAsync(CreatePlayerRequest request, CancellationToken cancellationToken);
 }
 
-// Service interface using the default result type. Keep an existing solution’s result convention.
+// New solution using ErrorOr. A dependency-free solution can use Result<T> instead.
 public interface IPlayerService
 {
     Task<ErrorOr<PlayerDto>> GetPlayerAsync(Guid id, CancellationToken cancellationToken);
@@ -131,7 +131,7 @@ Before handing off to implementer, verify:
 - [ ] EF Core vs Dapper split decided (EF for writes/simple reads, Dapper for complex)
 - [ ] Repository pattern justified (not just wrapping DbContext 1:1)
 - [ ] `IOptions<T>` config classes defined for any new settings
-- [ ] Custom exceptions defined for domain errors
+- [ ] Existing error contract preserved or one result pattern chosen for a new solution
 - [ ] Multi-tenancy considered — `HasQueryFilter`, `TenantContext`, per-tenant rate limiting
 - [ ] Value objects used where applicable (`Email`, `Money`, `TenantId`) — no Primitive Obsession
 - [ ] Pagination defined for all list endpoints (`?page=1&size=20`)
