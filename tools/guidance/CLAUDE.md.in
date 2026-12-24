@@ -1,0 +1,2 @@
+For .NET or C# work, invoke the local skill named exactly `dotnet-master`. For Azure-only networking, invoke the local skill named exactly `azure-master` and skip .NET. Use the unqualified skill names, never namespaced or synced variants.
+When the chosen skill calls for a reference, read its project copy at `guidance/<skill-name>/references/<filename>` relative to the project root. Report the actual paths used. If a local skill or required reference is unavailable, state that rather than substituting a different skill.

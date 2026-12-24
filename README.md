@@ -203,6 +203,234 @@ not installed separately.
 Prompts: [`prompts/`](prompts/README.md). Best practices: [`best-practices/`](best-practices/README.md).
 Upstream skills: [`upstream.md`](upstream.md), installed with `npx skills` or `/plugin`.
 
+## Check project guidance
+
+From this checkout on macOS or Linux, run the read-only check with Python 3.9+.
+Use physical paths without symlink components, including for the optional snapshot.
+
+```sh
+python3 -IB tools/project_guidance.py check "/path/to/project"
+```
+
+The check compares root `AGENTS.md` and `CLAUDE.md` with the templates in
+`tools/guidance/`. It substitutes this checkout's absolute .NET skill path in memory.
+It checks both skill sources and the Claude skill links under
+`$CLAUDE_CONFIG_DIR/skills` (default `~/.claude/skills`). It compares just two project
+copies with their sources under `skills/`:
+
+- `guidance/dotnet-master/references/error-handling.md`
+- `guidance/azure-master/references/networking.md`
+
+To distinguish an outdated copy from local edits, supply a trusted snapshot for
+this project and its independently recorded SHA-256 digest. The snapshot's
+`expected` object maps exactly the four project-relative paths above to lowercase
+SHA-256 digests of the previously deployed bytes. The trial snapshot has no project
+identifier, so verify its origin before use. Neither `check` nor `plan` adopts or updates files.
+
+```sh
+python3 -IB tools/project_guidance.py check "$PROJECT" --baseline "$SNAPSHOT" --sha256 "$DIGEST"
+```
+
+| Exit | Meaning |
+|---|---|
+| 0 | All four files match and links resolve. This verifies content only, never ownership or runtime selection. |
+| 1 | A file is missing or stale. Stale means the project still matches the snapshot while desired content changed. |
+| 2 | Check incomplete or conflict. A differing file is unknown without a baseline, or locally changed if it differs from both baseline and desired content. Invalid inputs, unsafe files and incorrect Claude links also return 2. |
+
+Exit 2 takes priority. Inspect conflicts manually. No sign-in, installer or network is needed.
+
+### Preview project guidance changes
+
+```sh
+python3 -IB tools/project_guidance.py plan "$PROJECT" --baseline "$SNAPSHOT" --sha256 "$DIGEST"
+```
+
+Use the same arguments as `check`. The preview shows the physical project path,
+snapshot digest when supplied, proposed actions and SHA-256 changes. It never
+prints file contents or writes a plan file. Both commands reject snapshots whose
+optional `project_root` differs from the project's absolute physical path.
+`unbound` means the snapshot lacks that field. Verify the project association
+independently. A path match alone cannot establish ownership.
+
+- **Exit 0** keeps all four files.
+- **Exit 1** previews updates to stale files or creation of missing files when
+  no baseline was supplied.
+- **Exit 2** blocks the entire preview for conflicts or incomplete checks.
+  A file missing since the snapshot may have been intentionally deleted.
+  Inspect it before considering restoration. Invalid inputs can stop the
+  command before it prints any actions.
+
+### Record ownership of one existing reference
+
+`adopt` is separate from synchronization. It can record ownership of **only**
+`guidance/dotnet-master/references/error-handling.md`. The two instruction files
+and the Azure reference remain under observation. Adoption never edits the project.
+Use disposable Git worktrees and a private temporary HOME for evaluation.
+
+Use a physical Git worktree root and spell out option names in full. Choose one evidence route.
+
+#### Historical deployment
+
+For schema 1, supply the snapshot above and the original creation log as
+JSON Lines with one
+`["relative/path", inode]` pair for each of the four files and five parent
+directories beneath the project root. Supply both SHA-256 digests from trusted
+records. A newly computed digest alone cannot establish the history of a file.
+If either artifact is missing or untrusted, stop for a new review. Never recreate
+evidence from the files you are trying to adopt. Records containing both
+`identities` and `modes` are reserved for explicit fresh review.
+
+```sh
+python3 -IB tools/project_guidance.py adopt "$PROJECT" \
+  --manage guidance/dotnet-master/references/error-handling.md \
+  --baseline "$SNAPSHOT" --sha256 "$DIGEST" \
+  --created "$CREATION_LOG" --created-sha256 "$CREATION_DIGEST"
+```
+
+#### Explicit fresh review
+
+When historical proof is unavailable, stop and request a new review. This route
+records a present observation. It cannot certify who created a file. Never use a
+new digest of an old creation log as historical proof.
+
+1. Independently inspect the intended worktree and all nine paths. Compare the four
+   deployed files against known sources and review any difference. Keep the exact
+   reviewed JSON bytes outside both worktrees. For a fenced record, use UTF-8 with
+   its final LF and omit the fences. Do not reformat the record.
+2. Compute SHA-256 over those verified bytes. Have the reviewer retain the digest,
+   review date, project and Git identities, sole managed path and fresh-only purpose
+   separately in a protected password manager. A checksum stored beside the record
+   only detects transcription errors. Retrieve the independent pin for both runs.
+3. Obtain explicit authorization to use that digest as **fresh evidence** for
+   this project and path. Never mix this option with either creation-log argument.
+   The CLI checks the supplied digest, but cannot verify its independent custody.
+
+The JSON object must have exactly the following fields, with no duplicate keys.
+
+| Fields | Required values |
+|---|---|
+| `project_root`, `git_dir` | Physical absolute worktree root and resolved worktree-specific Git directory |
+| `root_id`, `git_id` | Corresponding integer pairs `[device, inode]` |
+| `head`, `settings_head` | Full lowercase Git object IDs at review, shown for diagnosis |
+| `expected` | The four deployed SHA-256 hashes described above |
+| `identities`, `modes` | Two maps over those four paths and their five parent directories below the root. Values are integer pairs and octal strings such as `0o644` or `0o755`, respectively |
+
+Use physical paths without parent traversal. Files must be regular and single-link.
+A replaced directory, changed mode, tracking conflict or changed bytes requires
+another review. A generic check or plan does not enforce this inventory.
+
+```sh
+python3 -IB tools/project_guidance.py adopt "$PROJECT" --fresh-review \
+  --manage guidance/dotnet-master/references/error-handling.md \
+  --baseline "$REVIEWED_JSON" --sha256 "$INDEPENDENT_PIN"
+```
+
+Schema 2 records `fresh-review` provenance and the pinned inventory digest.
+It has no creation digest. The pin binds the original observations. Subsequent
+transactions retain that provenance while updating the managed deployment.
+Rollback and recovery use private state without reopening the reviewed JSON.
+Preserve incomplete or inconsistent state for manual review.
+
+#### Preview and confirm either route
+
+1. Review the project, provenance and deployed and desired hashes. This invocation
+   only prints a preview. An unbound snapshot requires independent verification
+   of which checkout it came from.
+2. After explicit approval, repeat the same command with the printed
+   `--confirm TOKEN`. The token binds the preview to the inputs. It is not a
+   credential. Confirmation rechecks evidence and Git tracking under a directory
+   lock and records the **deployed** hash even when the source has advanced.
+3. Use `python3 -IB tools/project_guidance.py check "$PROJECT" --receipt` or
+   `python3 -IB tools/project_guidance.py plan "$PROJECT" --receipt`.
+   Supply no external evidence with this option. An observed file can report
+   drift without becoming an update candidate. Exit codes retain the meanings
+   above. Adoption returns 0 for preview or successful recording, 2 on refusal.
+
+The private receipt lives at
+`~/.local/state/personal-ai-settings/projects/<key>/receipt.json`. The key is
+the SHA-256 of the physical project path bytes. Both schemas bind the root and
+worktree-specific Git directory to their device and inode numbers. HEAD is
+diagnostic. Moving a checkout, changing the managed file identity or mode, or
+tracking guidance in Git requires review. A nested worktree or case alias in
+the project, index or HEAD blocks ownership. Receipt checks report local changes
+even when edited bytes match the latest source. Adoption refuses existing state.
+The tool needs POSIX directory locking and hard links in private state. Use an
+owner-only application directory (0700) and receipt (0600). Existing permissions
+are left alone. Local hashes detect inconsistencies but cannot authenticate
+someone with access to the same account.
+
+**Recovery.** If confirmation is interrupted, check the project with
+`--receipt` before retrying. An incomplete state directory, including
+`receipt.pending`, blocks use. Preserve it for inspection. With all operations
+stopped, verify the project and evidence and obtain approval before moving a
+damaged directory aside and repeating adoption. Withdrawing a receipt removes
+the ownership record only. Project updates and rollback are outside this command.
+
+### Apply and roll back one reference in disposable fixtures
+
+Use an isolated HOME, Claude profile, settings copy and Git worktree for testing.
+The commands operate on the project you supply. **A confirmed command writes to
+that project.** No live project has been approved for this step.
+
+1. Adopt the existing fixture reference as above. Keep the fixture HOME and
+   profile for the whole test. Only a private receipt can authorize updates.
+2. Run `python3 -IB tools/project_guidance.py apply "$PROJECT"`. Review the
+   physical project, relative destination and before/after hashes. Repeat with
+   the printed `--confirm TOKEN` to update only the adopted .NET reference.
+3. Check `python3 -IB tools/project_guidance.py check "$PROJECT" --receipt`.
+   Confirm all other paths stayed unchanged.
+4. Run `python3 -IB tools/project_guidance.py rollback "$PROJECT"`. Review
+   the proposed action and repeat with its own `--confirm TOKEN`. Normal rollback
+   restores the bytes and mode from the most recent successful apply and records
+   the restored file identity. The reference can correctly report stale again.
+
+Both commands return 0 for preview, completion or a no-op, and 2 for refusal.
+The confirmation covers the operation, receipt revision and proposed content.
+An advisory lock serializes cooperating processes. The tool rechecks the proposal
+before capture and verifies the published file, capture and backup on both sides
+of receipt replacement. Editors can still write after the last check. Rollback
+uses the backup independently of the current source checkout and Claude links.
+
+**Storage and limits.** The state directory and destination must share a
+filesystem with hard links, directory locking and directory fsync. The tool
+stages bytes in a private transaction directory, saves the old receipt and a
+verified backup, and records a pending operation. It moves the original out
+of the way before publishing with an exclusive hard link. The destination
+can briefly be absent. Avoid running builds or editing guidance during this
+window. An editor can still write through an open handle. The captured file
+is retained for inspection. Transaction directories are retained without
+automatic pruning. Only the latest successful apply is eligible for rollback.
+
+Only regular, singly linked, user-owned files with a compatible group and
+ordinary mode bits are supported. The tool rejects detected ACLs and extended
+attributes except for system-managed macOS provenance. On macOS metadata
+inspection uses the system `ls`. File timestamps and inode numbers can change.
+The fixtures exercise process interruptions and conflicts, not physical disk
+failure or an attacker controlling the same account.
+
+**Interrupted operations.** Stop other writers and preserve the private state.
+Run the rollback preview before retrying an update. With `pending.json` present,
+rollback handles recovery first. It can abort an untouched operation, restore
+a verified capture into an empty destination, withdraw an uncommitted
+replacement, or finalize an already committed receipt. Confirm only the action
+shown. Recheck afterwards. Undoing a finalized apply requires a separate
+rollback preview. An unexpected file, identity mismatch or damaged backup
+requires manual review. Preserve the project copy, receipt, journal and
+corresponding `tx-*` directory. Compare hashes against `before.json` and the
+journal before deciding what to keep. In the transaction directory, `captured`
+holds the original after capture, `stage` holds the proposed bytes before
+publication and `withdrawn` holds a replacement removed during recovery.
+A save just before capture can leave the edited copy in `captured` and the
+project path absent. Preserve that copy for manual review. If the destination
+is missing, automatic recovery requires a verified capture and either a verified
+stage or a verified withdrawal. The tool records `stage.linking` and
+`captured.linking` before attempting publication and restoration respectively.
+An unexplained gap after either attempt requires manual review, even if the
+link never succeeded. Never force an overwrite or delete the
+journal to bypass a conflict.
+
+Run the isolated tests with `python3 -B -m unittest discover -s tests -p test_project_guidance.py`.
+
 ## Testing
 
 ```sh

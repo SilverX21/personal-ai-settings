@@ -1,0 +1,2 @@
+For .NET or C# tasks, read only the .NET skill at `{skill}` and use its sibling `references/` for relevant guidance. Do not consult other dotnet-master copies. If the file cannot be read, report the blocker instead of falling back.
+For unrelated tasks, including Azure-only networking, skip the .NET skill and its references.
