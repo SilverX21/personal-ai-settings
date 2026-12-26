@@ -116,7 +116,11 @@ and this repo is public. To add them, first get the author's permission and add 
 GitHub copies by others (`*/benai-mods`, `jz-wilson/claude-mods`, `joel/skill-marketplace`) are not the source.
 
 - Installed from the unzipped folder `~/.claude/benai-mods` as a directory marketplace, so nothing updates by itself.
-- Mods: brain-dump, helper-desk, cache-clock, handoff, reflect, chat-inventory, screen-share, replay-theater, mods.
+- Installed (2026-12-26): brain-dump, helper-desk, cache-clock, handoff, reflect, chat-inventory, screen-share, mods.
+  Skipped: replay-theater, because Anthropic's original is already installed from `claude-code-playground`.
 - Local change: the handoff mod's `/handoff` command is `/handoff-now`, so it doesn't clash with the
-  `handoff` skill (`~/.claude/skills/handoff`, from mattpocock/skills). Applied by `tools/patch-benai-mods.sh`
+  `handoff` skill (from the `mattpocock-skills` plugin). Applied by `tools/patch-benai-mods.sh`
   to the unzipped folder and the installed copy. Re-run it after unzipping a new version, then `/reload-plugins`.
+- Buttons don't react to clicks (`/mods` pane, cache clock)? Mouse clicks only work in the fullscreen renderer: run
+  `/tui fullscreen` (`/tui default` goes back; fix confirmed in Rex on 2026-12-26). Keyboard alternative in the normal renderer: `Ctrl+X` then `Tab` to
+  focus the pane, `Tab` or arrows to move, `Enter` to press, `Esc` to return to the prompt.
