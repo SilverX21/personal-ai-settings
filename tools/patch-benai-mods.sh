@@ -9,7 +9,7 @@
 # with the handoff skill in ~/.claude/skills. /refresh, the panel and cache-clock's
 # "Hand off" button are unchanged.
 # Safe to re-run. If a folder doesn't look like the version this was written for
-# (handoff 0.1.0), nothing is patched anywhere. Re-unzipping the mods undoes the change.
+# (handoff 0.2.0), nothing is patched anywhere. Re-unzipping the mods undoes the change.
 # Run /reload-plugins in open chats afterwards.
 set -euo pipefail
 
@@ -40,7 +40,7 @@ for d in "${dirs[@]}"; do
   elif [ "$(count "$REGISTER_OLD" "$f")" = 1 ] && [ "$(count "$HANDLER_OLD" "$f")" = 1 ]; then
     todo+=("$f")
   else
-    echo "error: $d doesn't match handoff 0.1.0; nothing was patched. Rename the command by hand." >&2
+    echo "error: $d doesn't match handoff 0.2.0; nothing was patched. Rename the command by hand." >&2
     exit 1
   fi
 done
