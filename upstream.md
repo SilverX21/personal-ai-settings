@@ -68,7 +68,6 @@ My lock file has 38 of the 40: missing `perfect-docs` and `software-factory` (bo
 | hashicorp/agent-skills | aws-ami-builder, azure-image-builder, azure-verified-modules, new-terraform-provider, provider-actions, provider-docs, provider-resources, provider-test-patterns, push-to-registry, refactor-module, terraform-search-import, terraform-stacks, terraform-style-guide, terraform-test |
 | microsoft/azure-skills | airunway-aks-setup, appinsights-instrumentation, azure-ai, azure-aigateway, azure-app-onboard, azure-app-onboard-prereq, azure-appservice-deploy, azure-cloud-migrate, azure-compliance, azure-compute, azure-deploy, azure-diagnostics, azure-enterprise-infra-planner, azure-kubernetes, azure-kusto, azure-messaging, azure-prepare, azure-quotas, azure-reliability, azure-resource-lookup, azure-resource-visualizer, azure-storage, azure-upgrade, azure-validate, discover-azure-skills, entra-agent-id, entra-app-registration, microsoft-foundry |
 | pbakaus/impeccable | impeccable |
-| stablyai/orca | orca-cli, orchestration |
 | supabase/agent-skills | supabase-postgres-best-practices |
 | tt-a1i/archify | archify |
 | vercel-labs/agent-skills | vercel-composition-patterns, vercel-react-best-practices, vercel-react-native-skills, vercel-react-view-transitions, web-design-guidelines |
