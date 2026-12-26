@@ -255,7 +255,9 @@ Part C: Check
 
 ### 4.2 ✅ Hooks firing on every tool call for tools you may not use
 
-> **Done:** only the Rex SessionStart hook is left in `~/.claude/settings.json`.
+> **Done (updated 2026-12-26):** `~/.claude/settings.json` has 4 hooks left: graphify (`PreToolUse`), impeccable
+> (`PostToolUse` and `Stop`) and Rex (`SessionStart`). The Orca, herdr and iTerm2 `cc-status` leftovers were removed.
+> The finding below describes the state at audit time.
 
 - **Finding:** every tool call runs 2 PreToolUse + 2 PostToolUse hooks: iTerm2 `cc-status` (async) and the
   **Orca** hook (synchronous) — Orca isn't running now. With Orca off the script exits fast, so the cost is one
