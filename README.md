@@ -62,6 +62,7 @@ newer" hint uses BSD `stat` and is unreliable elsewhere.
 | `travel-partner` | skill | iCliGo travel partner guide (pt-PT) | nothing |
 | `steps` | skill | writes step-by-step guides | nothing |
 | `test-affected` | skill | runs only the tests of the changed files, never a full suite | nothing |
+| `verify` | skill | builds and runs the real app, tries to break a change, reports what it showed | nothing |
 | `fix-finding` | skill | fixes review findings test-first and updates their Status | `test-affected` |
 | `ado-deliver` | skill | commit, push and PR with a work item on Azure DevOps (`az` CLI) | nothing |
 | `dotnet-architect`, `-implementer`, `-tester`, `-reviewer`, `-security` | agent | the .NET pipeline | `dotnet-master` |
