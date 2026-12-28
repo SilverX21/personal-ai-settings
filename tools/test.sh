@@ -438,7 +438,7 @@ fi
 if begin "validate_skill.py"; then
 t "README testing table lists tools/validate_skills.py" 'grep -q "^| .tools/validate_skills.py. |" "$REPO/README.md"'
 t "README add-a-skill steps mention tools/validate_skills.py" 'sed -n "/^## Add a skill/,/^\*\*Agent front matter/p" "$REPO/README.md" | grep -q "tools/validate_skills.py"'
-for sk in test-affected fix-finding ado-deliver review-gate; do
+for sk in test-affected fix-finding ado-deliver review-gate principle-docs; do
   t "$sk validates (tools/validate_skills.py)" 'python3 -I "$REPO/tools/validate_skills.py" "$REPO/skills/$sk" >"$W/v.out" 2>&1 || { cat "$W/v.out"; false; }'
 done
 t "validate_skills.py rejects a bad skill" 'mkdir -p "$W/bad skill" && printf "%s\n" "---" "name: other" "---" "run \`\${CLAUDE_SKILL_DIR}/scripts/nope.py\`" > "$W/bad skill/SKILL.md" && ! python3 -I "$REPO/tools/validate_skills.py" "$W/bad skill" >/dev/null 2>&1'

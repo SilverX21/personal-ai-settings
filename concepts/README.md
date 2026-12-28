@@ -16,6 +16,8 @@ Based on [Boris Cherny's thread on how he uses Claude Code](https://x.com/bchern
 
 ## How to use
 
+**Only the principle docs:** run `/principle-docs` in the project.
+
 **New project:** run [`new-project.md`](../prompts/new-project.md). It offers the principle docs. Add the rest
 when their "Adopt when" is true.
 

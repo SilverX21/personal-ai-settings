@@ -13,6 +13,8 @@ flag risks you already accepted and can miss the boundary that matters most.
 
 ## Set them up
 
+Shortcut: the [`principle-docs`](../skills/principle-docs/SKILL.md) skill (`/principle-docs`) follows these steps.
+
 1. **Look first.** The content often exists under other names (ADRs, wiki, auth docs). Link to it; don't copy it.
 2. **Draft from evidence.** Check each claim against the code. Mark what you could not check as "not verified".
    Leave decisions that belong to the owner as open questions.
