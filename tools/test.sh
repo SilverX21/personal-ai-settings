@@ -35,7 +35,7 @@ section() { printf '%s\n' "$1"; }
 
 # Section filter: ./tools/test.sh [section...]. No arguments runs everything.
 SQ="'"
-SECTIONS="guard.sh protect-files claude-agent.py install.sh validate_skill.py test-affected findings ado-remote patch-benai-mods runner"
+SECTIONS="guard.sh protect-files claude-agent.py install.sh validate_skill.py check-ai-config test-affected findings ado-remote patch-benai-mods runner"
 for a in "$@"; do
   case " $SECTIONS " in *" $a "*) ;; *) echo "error: unknown section '$a' (known: $SECTIONS)" >&2; exit 2 ;; esac
 done
@@ -752,6 +752,12 @@ t "unknown mod version: exits 1, names it" '[ $rc -eq 1 ] && grep -q "$PB/d" "$P
 t "unknown mod version: nothing patched"   'cmp -s "$PB/c.before" "$PB/c/hooks/register.tsx"'
 t "missing folder fails"                  '! "$PATCH" "$PB/none" >/dev/null 2>&1'
 t "no leftover sed backups"               '[ -z "$(find "$PB" -name "*.bak")" ]'
+fi
+
+# --- check-ai-config ----------------------------------------------------------------------
+if begin "check-ai-config"; then
+t "check_ai_config isolated suite" 'python3 -IB -m unittest discover -s "$REPO/tests" -p test_check_ai_config.py'
+t "README testing table lists check-ai-config" 'grep -q "^| .check-ai-config. |" "$REPO/README.md"'
 fi
 
 # --- runner (this script's section filter) -------------------------------------------------
