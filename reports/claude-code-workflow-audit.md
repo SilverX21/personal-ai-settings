@@ -19,7 +19,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 |---|---|
 | 4.6 | Quieter commands done in `test-affected` and `ado-deliver`. Open, only if big outputs keep showing up: a `tail` hook, or big test suites in a subagent |
 | 4.7 | Decide on the plan-tool threshold |
-| 5 | Build `review-gate` and `whats-next`. Run the Part C eval. Try `/ado-deliver` on a throwaway branch (Part B steps 6–7) |
+| 5 | Try `review-gate` on a real branch. Build `whats-next`. Run the Part C eval. Try `/ado-deliver` on a throwaway branch (Part B steps 6–7) |
 | 6 | Extract the shared text of `new-project.md` / `ongoing-project.md` into one file |
 | 7 | `ui-verifier`, protect-files hook, auto-format hook, post-compaction context hook |
 
@@ -33,7 +33,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 | 2 | Set `attribution` to empty in settings: stop typing "no AI attribution" | 1 min | 1.2 | ✅ |
 | 3 | Give Claude a check to run (test/command/screenshot) in every task prompt, and ask for the evidence | habit | 2.1 | 🔁 |
 | 4 | Turn IoT-Platform `.github/instructions/*` into `.claude/rules/*` with `paths:`, so they auto-load by file | 1 h | 4.1 | ✅ |
-| 5 | Build 3 skills: `ado-deliver`, `fix-finding`, `test-affected` + use the prompt templates | 2–3 h | 5, 6 | 🟡 3 skills installed; 2 to build; templates ✅ |
+| 5 | Build 3 skills: `ado-deliver`, `fix-finding`, `test-affected` + use the prompt templates | 2–3 h | 5, 6 | 🟡 4 skills installed; 1 to build; templates ✅ |
 
 ---
 
@@ -327,7 +327,7 @@ Part C: Check
 
 ## 5. 🟡 New skills (from your repeated prompts)
 
-> **Partly done:** #1–3 written and installed with `./install.sh` on 2026-12-16 (links in `~/.claude/skills`). `test-affected` is in Claude's skill list; `ado-deliver` and `fix-finding` are manual-only (`disable-model-invocation`), so they only show in the `/` menu. Not yet tried on a real branch. #4 and #5 not started.
+> **Partly done:** #1–3 written and installed with `./install.sh` on 2026-12-16 (links in `~/.claude/skills`). `test-affected` is in Claude's skill list; `ado-deliver` and `fix-finding` are manual-only (`disable-model-invocation`), so they only show in the `/` menu. Not yet tried on a real branch. #4 `review-gate` written and installed on 2026-12-28, tried only on a small test repo. #5 not started.
 
 Format for all: `SKILL.md` < 500 lines, key use case first in `description`, scripts in `scripts/`.
 
@@ -336,7 +336,7 @@ Format for all: `SKILL.md` < 500 lines, key use case first in `description`, scr
 | 1 🟡 | `ado-deliver` | 97 Bash calls hand-building `TOKEN=$(az …)` + `ORG=…`; "create the WI, commit with #wiid, push, create PR" | create/show work item, branch `<type>/<desc>`, commit `type(scope): #wiid msg`, push, PR with WI link | `disable-model-invocation: true`, `allowed-tools: Bash(az *) Bash(git add *) Bash(git commit *) Bash(git checkout *)` (push stays gated) |
 | 2 🟡 | `fix-finding` | "Fix code-review finding #2 … failing test first … re-run affected tests" (dozens) | `/fix-finding <ids>`: read findings table → per id: failing test (show red) → fix → green → affected tests only → update Status column | `argument-hint: [finding ids]`, `effort: high` |
 | 3 🟡 | `test-affected` | "run X tests only", `NX_PARALLEL=1`, `nx affected -t test` soft-denied | map changed files → Nx projects / .NET test filters; print exact commands; run them with trimmed output | `model: sonnet`, `!`git diff --name-only`` injection |
-| 4 ⬜ | `review-gate` | "re-run /security-review and /code-review on the final diff" | run both on the branch diff in parallel subagents, scoped "correctness, skip style", output kernel review table | `context: fork` |
+| 4 🟡 | `review-gate` | "re-run /security-review and /code-review on the final diff" | run both on the branch diff in parallel subagents, scoped "correctness, skip style", output kernel review table | none: `context: fork` was dropped because the skill starts its own two subagents |
 | 5 ⬜ | `whats-next` | "what's next?", "what's missing?", "merged! what's next?" | read `docs/plan/*.md` / RESUME.md + open WIs + branch state → next 3 actions | read-only |
 
 Step guide — build skill #1 (pattern for the rest):

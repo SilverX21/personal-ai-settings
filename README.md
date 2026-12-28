@@ -69,6 +69,7 @@ newer" hint uses BSD `stat` and is unreliable elsewhere.
 | `steps` | skill | writes step-by-step guides | nothing |
 | `test-affected` | skill | runs only the tests of the changed files, never a full suite | nothing |
 | `verify` | skill | builds and runs the real app, tries to break a change, reports what it showed | nothing |
+| `review-gate` | skill | reviews the final diff for correctness and security with two fresh subagents, returns one verdict and findings table; read-only | nothing |
 | `fix-finding` | skill | fixes review findings test-first and updates their Status | `test-affected` |
 | `ado-deliver` | skill | commit, push and PR with a work item on Azure DevOps (`az` CLI) | nothing |
 | `dotnet-architect`, `-implementer`, `-tester`, `-reviewer`, `-security` | agent | the .NET pipeline | `dotnet-master` |
@@ -178,6 +179,7 @@ catalog: it prints both columns. Current links:
 | `plan-master` (skill) | `plan-explorer`, `plan-code`, `plan-tests`, `plan-docs` | `grilling` (upstream) |
 | `plan-code`, `plan-tests`, `plan-docs` | `plan-explorer` (writes the brief they read) | `plan-master` |
 | `fix-finding` (skill) | `test-affected` | |
+| `review-gate` (skill) | | `fix-finding` |
 | `dotnet-master` (skill) | | its 5 agents (optional): `dotnet-architect`, `-implementer`, `-tester`, `-reviewer`, `-security` |
 | each `dotnet-*` agent | `dotnet-master` | the neighbouring agents in the pipeline |
 
@@ -480,7 +482,7 @@ copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is i
 | `install.sh` | `requires:` resolution (with comments and quotes), links into `.build/agents`, conflicts stop everything, `--remove` (relative links, real files, dependents warning), mtime hint on symlinked sources |
 | `skills/*/scripts/validate_skill.py` | each skill's own structure check |
 | `tools/check_frontmatter.py` | every skill and agent frontmatter value that strict YAML would reject: an unquoted value that starts like a list and has text after it (`[a] [b]`), or holds `: ` or ` #`. Claude Code may tolerate these, but a parser that rejects the block drops every field, so such values get quoted |
-| `tools/validate_skills.py` | the generic check for skills without their own validator (`test-affected`, `fix-finding`, `ado-deliver`): frontmatter name equals the folder, a description, every `scripts/...` path exists, and a bad skill is rejected |
+| `tools/validate_skills.py` | the generic check for skills without their own validator (`test-affected`, `fix-finding`, `ado-deliver`, `review-gate`): frontmatter name equals the folder, a description, every `scripts/...` path exists, and a bad skill is rejected |
 | `test-affected` | `map_tests.py`: runner per file from marker files, spec/test mapping for Nx, vitest, jest, .NET and pytest, lockfile to package manager, unmapped files, never a project-wide or `affected` command, shell-safe quoting, closest same-named test (or unmapped when tied), `.sln`/`.slnx`, `--from-git` with non-ASCII names |
 | `findings` | `fix-finding`'s `findings.py`: columns by header name, escaped and backticked pipes, open vs closed Status, one-cell `set-status` (other bytes, CRLF and a symlink kept), duplicate or unknown ids and a missing Status column fail without touching the file |
 | `ado-remote` | `ado-deliver`'s `ado_remote.py`: every Azure DevOps URL form parses to one org/project/repo, non-Azure remotes and names with shell characters fail, work item from branch name or commit text (not dates or versions), validated work item id and type, branch slug, Conventional Commit message |
