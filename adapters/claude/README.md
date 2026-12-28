@@ -4,8 +4,7 @@
 
 | Surface | Target | Source / Mechanism |
 | --- | --- | --- |
-| Global instructions | `~/.claude/CLAUDE.md` | Exact copy of root `AGENTS.md` |
-| Kernel rule link | `~/.claude/rules/kernel.md` | Symlink to `AGENTS.md` (managed by `./install.sh`) |
+| Global instructions | `~/.claude/CLAUDE.md` | Exact copy of root `AGENTS.md`, written by `tools/sync_ai_config.py`. The only place the kernel loads from: a second copy or link in `~/.claude/rules/` would load it twice |
 | Skills | `~/.claude/skills/<name>` | Symlinks to `skills/<name>` (managed by `./install.sh`) |
 | Agents | `~/.claude/agents/<name>.md` | Symlinks to `agents/<name>.md` or `.build/agents/<name>.md` via `tools/claude-agent.py` |
 | File-protection hook | `~/.claude/settings.json` (`PreToolUse`) | Direct path to `hooks/protect-files.sh` |

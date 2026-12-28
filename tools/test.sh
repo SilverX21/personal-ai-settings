@@ -411,6 +411,8 @@ cd "$R"
 ./install.sh zz-test >/dev/null 2>&1
 t "requires: with # comment and quotes"   '[ -L "$A/zz-test.md" ] && [ -L "$A/plan-explorer.md" ] && [ -L "$A/plan-code.md" ]'
 t "list shows linked"                     './install.sh | grep -Eq "^zz-test .* linked$"'
+# ~/.claude/CLAUDE.md already holds the kernel; anything in rules/ would load it twice.
+t "install adds nothing to rules/"        '! [ -e "$CLAUDE_CONFIG_DIR/rules" ]'
 ./install.sh plan-master >/dev/null 2>&1
 t "skill install pulls in its requires"   '[ -L "$CLAUDE_CONFIG_DIR/skills/plan-master" ] && [ -L "$A/plan-tests.md" ]'
 ./install.sh backend-developer >/dev/null 2>&1

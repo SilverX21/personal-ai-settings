@@ -42,6 +42,8 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do · 🔁 habit (can't be checke
 ### 1.1 ✅ Kernel rules don't load in IoT-Platform — **Critical**
 
 > **Done:** `install.sh` links `AGENTS.md` → `~/.claude/rules/kernel.md` (a symlink, not a copy: edit the repo file, not the link). IoT `CLAUDE.md` starts with `@AGENTS.md`. `~/AGENTS.md` holds only graphify; "sacrifice grammar" is gone.
+>
+> **Update (2026-12-28):** the `kernel.md` link and its `install.sh` step are removed. `~/.claude/CLAUDE.md` now holds the same rules, so the link loaded them twice.
 
 - **Finding:** IoT-Platform has a `CLAUDE.md`. Claude Code reads `AGENTS.md` **only when no CLAUDE.md exists** in the
   working directory or above (memory docs). Checked the last 5 IoT-Platform transcripts: `~/AGENTS.md` and this

@@ -6,7 +6,7 @@ Each folder under `adapters/` holds the tool-specific layer built on top of the 
 
 | Tool | Adapter | Global instruction target | Composition |
 | --- | --- | --- | --- |
-| Claude Code | [`claude/`](claude/README.md) | `~/.claude/CLAUDE.md` + `~/.claude/rules/kernel.md` | Exact `AGENTS.md` (no suffix) |
+| Claude Code | [`claude/`](claude/README.md) | `~/.claude/CLAUDE.md` | Exact `AGENTS.md` (no suffix) |
 | Codex | [`codex/`](codex/README.md) | `~/.codex/AGENTS.md` | `AGENTS.md` + `codex/AGENTS.suffix.md.in` (`{repo}` expanded) |
 | Antigravity / Gemini | [`antigravity/`](antigravity/README.md) | `~/AGENTS.md` | `AGENTS.md` + `antigravity/AGENTS.suffix.md` |
 | OpenCode | [`opencode/`](opencode/README.md) | `~/.config/opencode/AGENTS.md` | `AGENTS.md` + `opencode/AGENTS.suffix.md` |
