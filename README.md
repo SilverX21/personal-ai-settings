@@ -10,7 +10,7 @@ adapters/         tool-specific instruction suffixes and adapter docs (Claude, C
 profiles/         opt-in context boundaries (professional, personal, travel — never auto-loaded globally)
 hooks/            Claude Code PreToolUse file-protection hook (protect-files.sh + protect_files.py)
 prompts/          prompts that write a project's AGENTS.md
-best-practices/   rules for working with AI, tool-agnostic
+core/             tool-agnostic rules for working with AI (communication, engineering, workflow, safety, review)
 tools/            validators, health checker (check_ai_config.py), multi-tool instruction sync (sync_ai_config.py), tests
 tests/            isolated unittest suites (never touch live $HOME)
 upstream.md       third-party skills I use (not stored here)
@@ -206,7 +206,7 @@ Skills `aws-master` and `azure-master` keep their own `agents/`, `hooks/` and `s
 folders: those are reference material inside the skill, not Claude agents, so they are
 not installed separately.
 
-Prompts: [`prompts/`](prompts/README.md). Best practices: [`best-practices/`](best-practices/README.md).
+Prompts: [`prompts/`](prompts/README.md). Core rules: [`core/`](core/README.md).
 Upstream skills: [`upstream.md`](upstream.md), installed with `npx skills` or `/plugin`.
 
 ## Check project guidance

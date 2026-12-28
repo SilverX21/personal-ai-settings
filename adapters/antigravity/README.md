@@ -9,4 +9,4 @@
 ## Notes
 
 - `~/AGENTS.md` is loaded across sessions in the home hierarchy; keep it project-neutral and free of work-specific or travel-consultancy rules.
-- Full Graphify notes live in [`best-practices/graphify.md`](../../best-practices/graphify.md).
+- Full Graphify notes live in [`core/graphify.md`](../../core/graphify.md).

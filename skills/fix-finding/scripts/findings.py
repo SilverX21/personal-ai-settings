@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read and update the findings table of a review file.
 
-The table format is defined in best-practices/code-review.md: a Markdown table
+The table format is defined in core/code-review.md: a Markdown table
 whose header has "#", "Criticality" and "Status" columns. Columns are found by
 header name, so order does not matter.
 

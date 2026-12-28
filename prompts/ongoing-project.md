@@ -95,7 +95,7 @@ Use the personal kernel as the base for shared sections instead of regenerating 
 3. Add missing kernel rules. Never replace an existing project rule with a kernel rule silently. Report conflicts and ask.
 4. Use the kernel as the base for the shared sections: Communication, Engineering principles (Phase 3 sections 5, 6, 11, 12), Workflow, Handoff, Code review, and the testing/documentation expectations (Phase 3 sections 9, 10).
 5. Add only project-specific content on top: overview, repository structure, documentation index, verified stack, security specifics, and project constraints.
-6. Link to kernel files (e.g. `best-practices/*.md`) instead of copying them when they are available to the project.
+6. Link to kernel files (e.g. `core/*.md`) instead of copying them when they are available to the project.
 
 ---
 

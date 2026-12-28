@@ -23,7 +23,7 @@ Input is finding ids (`1 3`, `#2`) and, optionally, a review file path.
 - **No ids** (with or without a file): list the open findings, propose the Critical and High ones, and ask once which to fix.
 - **Ids given but not open or not found:** say which and skip them. Do not guess.
 
-The table format and Status values are defined in [`best-practices/code-review.md`](../../best-practices/code-review.md).
+The table format and Status values are defined in [`core/code-review.md`](../../core/code-review.md).
 
 ## 2. Fix each id, one at a time
 
@@ -49,7 +49,7 @@ The table format and Status values are defined in [`best-practices/code-review.m
 
 ## Why this design
 
-- Test-first and root-cause fixes follow [`best-practices/engineering-principles.md`](../../best-practices/engineering-principles.md) and the "fix in the same session" rule in [`code-review.md`](../../best-practices/code-review.md).
+- Test-first and root-cause fixes follow [`core/engineering-principles.md`](../../core/engineering-principles.md) and the "fix in the same session" rule in [`code-review.md`](../../core/code-review.md).
 - `findings.py` only edits one Status cell, so a review file is never reformatted. Code edits and test runs stay in these steps, where they are visible.
 - Never commits: the kernel says commit only when asked ([`AGENTS.md`](../../AGENTS.md)).
 - Needs `test-affected` so the red and green runs stay file-level.

@@ -30,7 +30,7 @@ $ARGUMENTS
 
 ## Why this design
 
-- File-level only, because the kernel says to run only the affected suites and never default to a full run: [`best-practices/workflow.md`](../../best-practices/workflow.md).
+- File-level only, because the kernel says to run only the affected suites and never default to a full run: [`core/workflow.md`](../../core/workflow.md).
 - The script only reads the file tree and prints commands. Running them stays here, so every command is visible before it runs.
 - No match is reported, never widened: a wider run hides what the change actually touched.
 - .NET commands end in `--logger 'console;verbosity=minimal'`. Plain `dotnet test` is already minimal, so this only matters when a repo's runsettings or `VSTestVerbosity` raise it: the output then stays at failures and the summary line (audit 4.6). It is a VSTest option: a repo that opts into Microsoft.Testing.Platform rejects it.

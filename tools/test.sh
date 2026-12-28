@@ -719,7 +719,7 @@ t "usage exits 2"                         'ado_remote >/dev/null 2>&1; [ $? -eq 
 ADO_SKILL="$REPO/skills/ado-deliver/SKILL.md"
 t "ado-deliver: prepare-pr check comes before the confirmation" '[ "$(grep -n "^[0-9]*\. \*\*Check for a PR hand-off" "$ADO_SKILL" | cut -d: -f1)" -lt "$(grep -n "^[0-9]*\. \*\*Confirm once" "$ADO_SKILL" | cut -d: -f1)" ]'
 t "ado-deliver: PR title is the commit subject, defined once" 'grep -q "^[0-9]*\. \*\*Commit\.\*\*.*<subject>" "$ADO_SKILL" && grep -q "^[0-9]*\. \*\*PR\.\*\*.*--title .<subject>." "$ADO_SKILL" && ! grep -q "^[0-9]*\. \*\*PR\.\*\*.*--title .<message>." "$ADO_SKILL"'
-t "collaboration.md records that typing /ado-deliver is the request to commit" 'grep -q "/ado-deliver" "$REPO/best-practices/collaboration.md"'
+t "collaboration.md records that typing /ado-deliver is the request to commit" 'grep -q "/ado-deliver" "$REPO/core/collaboration.md"'
 t "ado-deliver cites collaboration.md for the commit decision" 'grep -q "request to commit.*collaboration.md" "$ADO_SKILL"'
 t "ado-deliver: step references point at the check" 'n=$(grep "^[0-9]*\. \*\*Check for a PR hand-off" "$ADO_SKILL" | cut -d. -f1); grep -q "Unless step $n found" "$ADO_SKILL" && ! grep -q "check for it now" "$ADO_SKILL"'
 t "ado-deliver: every az call in the steps prints only what it needs" '[ -z "$(sed -n "/^## Steps/,/^## Why/p" "$ADO_SKILL" | grep -o "\`az [^\`]*\`" | grep -v "az login\|az extension add\|az devops configure\|^.az repos.$" | grep -v -- "--query\|-o none")" ]'
