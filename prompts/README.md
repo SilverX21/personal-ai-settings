@@ -25,6 +25,8 @@ Both seed from the kernel in this repo's root `AGENTS.md`. Rules live in the ker
 | Stops for approval | On missing info | On missing info, conflicts, and any rule removal |
 | Handoff report | Standard | Adds a rules-audit table (kept / merged / changed / removed) |
 
+Both prompts also check for product, design and security principle docs, and offer to draft missing ones ([`../concepts/`](../concepts/README.md)).
+
 ## How to run
 
 1. Open the target project in your AI tool (Claude Code, Codex, etc.) at the repo root.

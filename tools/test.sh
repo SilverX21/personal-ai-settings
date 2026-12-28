@@ -9,7 +9,7 @@
 # tools/claude-agent.py (model/tools conversion), install.sh (install, links, conflicts,
 # --remove), each skill's scripts/validate_skill.py, the test-affected, fix-finding and
 # ado-deliver helper scripts (sections test-affected, findings, ado-remote), tools/patch-benai-mods.sh
-# (made-up fixtures, never the real mods) and this
+# (made-up fixtures, never the real mods), links and listings in concepts/, and this
 # script's own section filter (section runner).
 # Works only in mktemp directories and on a copy of the repo: your ~/.claude is never touched.
 # Exit 0 = all passed. Requires bash, git, jq, python3, rsync.
@@ -35,7 +35,7 @@ section() { printf '%s\n' "$1"; }
 
 # Section filter: ./tools/test.sh [section...]. No arguments runs everything.
 SQ="'"
-SECTIONS="guard.sh protect-files claude-agent.py install.sh validate_skill.py check-ai-config sync-ai-config test-affected findings ado-remote patch-benai-mods runner"
+SECTIONS="guard.sh protect-files claude-agent.py install.sh validate_skill.py check-ai-config sync-ai-config test-affected findings ado-remote patch-benai-mods concepts runner"
 for a in "$@"; do
   case " $SECTIONS " in *" $a "*) ;; *) echo "error: unknown section '$a' (known: $SECTIONS)" >&2; exit 2 ;; esac
 done
@@ -764,6 +764,29 @@ fi
 if begin "sync-ai-config"; then
 t "sync_ai_config isolated suite" 'python3 -IB -m unittest discover -s "$REPO/tests" -p test_sync_ai_config.py'
 t "README testing table lists sync-ai-config" 'grep -q "^| .sync-ai-config. |" "$REPO/README.md"'
+fi
+
+# --- concepts -----------------------------------------------------------------------------
+if begin "concepts"; then
+CON="$REPO/concepts"
+broken_links() { # prints every relative link target under <dir> that does not exist
+  local f l
+  find "$1" -name '*.md' | while IFS= read -r f; do
+    grep -oE '\]\([^)#]+' "$f" | sed 's/^](//' | grep -vE '^https?:' | while IFS= read -r l; do
+      [ -e "$(dirname "$f")/$l" ] || printf '%s -> %s\n' "$f" "$l"
+    done
+  done
+}
+mkdir -p "$W/con"; printf '[x](missing.md)\n' > "$W/con/a.md"
+t "a broken link is detected"             '[ -n "$(broken_links "$W/con")" ]'
+t "relative links resolve"                '[ -z "$(broken_links "$CON")" ] || { broken_links "$CON"; false; }'
+for f in "$CON"/*.md; do
+  n="$(basename "$f")"; [ "$n" = README.md ] && continue
+  t "concepts/README.md lists $n"         'grep -qF "]($n)" "$CON/README.md"'
+done
+for p in new-project ongoing-project; do
+  t "$p.md points to the principle docs"  'grep -qF "personal-ai-settings/concepts/principle-docs.md" "$REPO/prompts/$p.md"'
+done
 fi
 
 # --- runner (this script's section filter) -------------------------------------------------

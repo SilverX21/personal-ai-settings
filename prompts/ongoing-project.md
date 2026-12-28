@@ -291,6 +291,8 @@ Clearly identify which documents are mandatory before particular types of work.
 
 Do not invent documentation paths. Only reference existing documents or clearly identify documented future additions.
 
+Check for product principles, design principles and a threat model. Follow `$HOME/Docs do Nuno/personal-ai-settings/concepts/principle-docs.md`: point to the ones that exist, and offer to draft the missing ones. Show each draft before saving it, and never accept a security risk on the user's behalf.
+
 ### 4. Working Rules
 
 Define a consistent workflow for AI agents.

@@ -10,6 +10,7 @@ adapters/         tool-specific instruction suffixes and adapter docs (Claude, C
 profiles/         opt-in context boundaries (professional, personal, travel — never auto-loaded globally)
 hooks/            Claude Code PreToolUse file-protection hook (protect-files.sh + protect_files.py)
 prompts/          prompts that write a project's AGENTS.md
+concepts/         ways of working a project can adopt (principle docs, verification, review, routines) + templates
 core/             tool-agnostic rules for working with AI (communication, engineering, workflow, safety, review)
 tools/            validators, health checker (check_ai_config.py), multi-tool instruction sync (sync_ai_config.py), tests
 tests/            isolated unittest suites (never touch live $HOME)
@@ -206,7 +207,7 @@ Skills `aws-master` and `azure-master` keep their own `agents/`, `hooks/` and `s
 folders: those are reference material inside the skill, not Claude agents, so they are
 not installed separately.
 
-Prompts: [`prompts/`](prompts/README.md). Core rules: [`core/`](core/README.md). Tool adapters: [`adapters/`](adapters/README.md). Context profiles: [`profiles/`](profiles/README.md).
+Prompts: [`prompts/`](prompts/README.md). Concepts: [`concepts/`](concepts/README.md). Core rules: [`core/`](core/README.md). Tool adapters: [`adapters/`](adapters/README.md). Context profiles: [`profiles/`](profiles/README.md).
 Upstream skills: [`upstream.md`](upstream.md), installed with `npx skills` or `/plugin`.
 
 ## Sync and check global AI config
@@ -487,6 +488,7 @@ copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is i
 | `protect-files` | Direct edits to secret env files, lockfiles, Terraform state and migrations in Git HEAD. Covers path aliases, malformed events, missing runtime, templates, staged additions and EF Core snapshots. |
 | `check-ai-config` | `tools/check_ai_config.py` in isolated fixtures: missing Codex trusted paths, global instruction kernel drift, duplicate skills and broken symlinks, skill version/hash mismatches, unpinned or mismatched MCP package versions, zero mutations and zero secret leakage |
 | `sync-ai-config` | `tools/sync_ai_config.py` in isolated fixtures: composing `AGENTS.md` + `adapters/` suffixes (with `{repo}` expansion), read-only `check`/`plan`, gated `apply` requiring `--confirm`, automatic `0700`/`0600` timestamped backups with `SHA256SUMS`, `--target` filtering, symlink refusal, and zero secret leakage |
+| `concepts` | every relative link in `concepts/` resolves, every concept is listed in its README, and both project prompts point to the principle docs |
 | `runner` | `tools/test.sh`'s own section filter: unknown section exits 2, named sections run only their checks |
 
 Keep `hooks/protect-files.sh` and `hooks/protect_files.py` together. Register the executable shell script for Claude PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit`. It runs Python 3 in isolated mode and uses Git for migration history. Run `./tools/test.sh protect-files` to check both suites in temporary directories.
