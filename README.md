@@ -6,8 +6,13 @@ Claude Code only. No other tooling.
 ```
 skills/           skills I wrote (one folder each, SKILL.md inside)
 agents/           subagents I wrote (one .md each)
+adapters/         tool-specific instruction suffixes and adapter docs (Claude, Codex, Antigravity, OpenCode, Copilot)
+profiles/         opt-in context boundaries (professional, personal, travel — never auto-loaded globally)
+hooks/            Claude Code PreToolUse file-protection hook (protect-files.sh + protect_files.py)
 prompts/          prompts that write a project's AGENTS.md
 best-practices/   rules for working with AI, tool-agnostic
+tools/            validators, health checker (check_ai_config.py), multi-tool instruction sync (sync_ai_config.py), tests
+tests/            isolated unittest suites (never touch live $HOME)
 upstream.md       third-party skills I use (not stored here)
 install.sh        link chosen skills/agents into ~/.claude
 AGENTS.md         short version of the best practices, for any tool
@@ -457,6 +462,7 @@ copy of the repo, so your `~/.claude` is never touched. Your `~/.gitconfig` is i
 | `patch-benai-mods` | `tools/patch-benai-mods.sh` on made-up mod files: renames only the `/handoff` command (not the mod name or panel ids), a second run changes nothing, an unknown version or missing folder fails and patches nothing |
 | `protect-files` | Direct edits to secret env files, lockfiles, Terraform state and migrations in Git HEAD. Covers path aliases, malformed events, missing runtime, templates, staged additions and EF Core snapshots. |
 | `check-ai-config` | `tools/check_ai_config.py` in isolated fixtures: missing Codex trusted paths, global instruction kernel drift, duplicate skills and broken symlinks, skill version/hash mismatches, unpinned or mismatched MCP package versions, zero mutations and zero secret leakage |
+| `sync-ai-config` | `tools/sync_ai_config.py` in isolated fixtures: composing `AGENTS.md` + `adapters/` suffixes (with `{repo}` expansion), read-only `check`/`plan`, gated `apply` requiring `--confirm`, automatic `0700`/`0600` timestamped backups with `SHA256SUMS`, `--target` filtering, symlink refusal, and zero secret leakage |
 | `runner` | `tools/test.sh`'s own section filter: unknown section exits 2, named sections run only their checks |
 
 Keep `hooks/protect-files.sh` and `hooks/protect_files.py` together. Register the executable shell script for Claude PreToolUse with matcher `Edit|Write|MultiEdit|NotebookEdit`. It runs Python 3 in isolated mode and uses Git for migration history. Run `./tools/test.sh protect-files` to check both suites in temporary directories.
