@@ -1,0 +1,15 @@
+## .NET Master Skill Routing
+
+For .NET or C# tasks, in addition to any applicable project skills and instructions, read the personal .NET skill at `{repo}/skills/dotnet-master/SKILL.md` and use its sibling `references/` (including `references/error-handling.md` for error handling). Do not consult other `dotnet-master` copies under `~/.agents` or `~/.codex`. Existing project contracts and repository rules take precedence over defaults. If the repository skill cannot be read, report the blocker instead of falling back to older copies.
+
+For unrelated tasks, including Azure-only networking, skip `dotnet-master` and its references.
+
+## Cloud & Terraform Master Skill Routing
+
+For AWS tasks, read the repository AWS skill at `{repo}/skills/aws-master/SKILL.md` and its sibling `references/` alongside any project-specific rules. Do not consult `~/.agents/skills/aws-master` or `~/.codex/skills/aws-master` copies.
+
+For Azure tasks, read the repository Azure skill at `{repo}/skills/azure-master/SKILL.md` and its sibling `references/` alongside any project-specific rules. Do not consult `~/.agents/skills/azure-master` or `~/.codex/skills/azure-master` copies.
+
+For Terraform or `.tf`/`.tfvars` tasks, read the repository Terraform skill at `{repo}/skills/terraform-master/SKILL.md` and its sibling `references/` alongside any project-specific rules. Do not consult `~/.agents/skills/terraform-master` or `~/.codex/skills/terraform-master` copies.
+
+If any repository skill file cannot be read, report the blocker instead of falling back. For unrelated tasks, skip these skills and their references.
