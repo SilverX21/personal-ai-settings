@@ -1,7 +1,7 @@
 # personal-ai-settings
 
-One repo for my AI things: skills, agents, prompts and best practices.
-Claude Code only. No other tooling.
+One repo for my AI things: core rules, tool adapters, context profiles, skills, agents, hooks, and prompts.
+Supports Claude Code (`./install.sh`) plus multi-tool global instruction sync and health checks (`Claude Code`, `Codex`, `Antigravity/Gemini`, `OpenCode`).
 
 ```
 skills/           skills I wrote (one folder each, SKILL.md inside)
@@ -206,8 +206,32 @@ Skills `aws-master` and `azure-master` keep their own `agents/`, `hooks/` and `s
 folders: those are reference material inside the skill, not Claude agents, so they are
 not installed separately.
 
-Prompts: [`prompts/`](prompts/README.md). Core rules: [`core/`](core/README.md).
+Prompts: [`prompts/`](prompts/README.md). Core rules: [`core/`](core/README.md). Tool adapters: [`adapters/`](adapters/README.md). Context profiles: [`profiles/`](profiles/README.md).
 Upstream skills: [`upstream.md`](upstream.md), installed with `npx skills` or `/plugin`.
+
+## Sync and check global AI config
+
+Global instructions are composed from root [`AGENTS.md`](AGENTS.md) plus each tool's adapter under [`adapters/`](adapters/README.md) (`claude`, `codex`, `antigravity`, `opencode`). Both tools use Python 3 stdlib only and never print raw config contents, tokens, or secrets.
+
+### 1. Audit drift and health (read-only)
+
+```sh
+python3 -IB tools/check_ai_config.py
+python3 -IB tools/check_ai_config.py --check kernel-drift --check versions
+```
+
+Checks missing Codex trusted paths, global instruction kernel drift across all 4 tools, duplicate skills and broken symlinks, and skill/MCP package version drift. Exit codes: `0` clean, `1` findings, `2` error.
+
+### 2. Check, preview, and sync global instructions
+
+```sh
+python3 -IB tools/sync_ai_config.py check                           # read-only parity check
+python3 -IB tools/sync_ai_config.py plan                            # dry-run diff + --confirm token
+python3 -IB tools/sync_ai_config.py apply --confirm <TOKEN>         # backed-up atomic write
+python3 -IB tools/sync_ai_config.py plan --target codex             # single tool only
+```
+
+`apply` refuses without the exact `--confirm` token from `plan`, refuses symlink targets, creates a timestamped `0700` backup with `0600` `.bak` copies + `SHA256SUMS` + rollback `README.md` under `~/Backups/AI-Settings/`, and never touches `~/.codex/agents`, `~/.codex/config.toml`, `~/.claude/settings.json`, or installed skill trees.
 
 ## Check project guidance
 
