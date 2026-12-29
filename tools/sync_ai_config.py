@@ -24,7 +24,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-ALL_TARGETS = ("claude", "codex", "antigravity", "opencode")
+ALL_TARGETS = ("claude", "codex", "antigravity", "home", "opencode")
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,14 @@ TARGETS: dict[str, TargetSpec] = {
     ),
     "antigravity": TargetSpec(
         name="antigravity",
+        rel_dest=Path(".gemini/config/AGENTS.md"),
+        suffix_rel=Path("adapters/antigravity/AGENTS.suffix.md"),
+        separator="\n\n",
+        expand_repo=False,
+        backup_name="antigravity-AGENTS.md.bak",
+    ),
+    "home": TargetSpec(
+        name="home",
         rel_dest=Path("AGENTS.md"),
         suffix_rel=Path("adapters/antigravity/AGENTS.suffix.md"),
         separator="\n\n",

@@ -105,7 +105,7 @@ class SyncAiConfigTests(unittest.TestCase):
         self.assertEqual(before, after)
         data = json.loads(res.stdout)
         self.assertEqual(len(data["confirm_token"]), 16)
-        self.assertEqual(len(data["targets"]), 4)
+        self.assertEqual(len(data["targets"]), 5)
         self.assertTrue(all(t["status"] == "missing" for t in data["targets"]))
 
     def test_apply_requires_exact_confirm_token(self) -> None:
@@ -161,6 +161,7 @@ class SyncAiConfigTests(unittest.TestCase):
         self.assertEqual(apply_res.returncode, 0, apply_res.stderr)
         self.assertTrue((self.home / ".claude" / "CLAUDE.md").is_file())
         self.assertFalse((self.home / ".codex" / "AGENTS.md").exists())
+        self.assertFalse((self.home / ".gemini" / "config" / "AGENTS.md").exists())
         self.assertFalse((self.home / "AGENTS.md").exists())
         self.assertFalse((self.home / ".config" / "opencode" / "AGENTS.md").exists())
 

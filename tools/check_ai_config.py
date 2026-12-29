@@ -137,6 +137,7 @@ def check_kernel_drift(home: Path, repo: Path, report: CheckReport) -> None:
     surfaces = [
         ("claude", home / ".claude" / "CLAUDE.md"),
         ("codex", home / ".codex" / "AGENTS.md"),
+        ("antigravity", home / ".gemini" / "config" / "AGENTS.md"),
         ("home", home / "AGENTS.md"),
         ("opencode", home / ".config" / "opencode" / "AGENTS.md"),
     ]

@@ -29,10 +29,14 @@ class CheckAiConfigTests(unittest.TestCase):
         # Populate aligned live surfaces in isolated home.
         (self.home / ".claude").mkdir(parents=True)
         (self.home / ".codex").mkdir(parents=True)
+        (self.home / ".gemini" / "config").mkdir(parents=True)
         (self.home / ".config" / "opencode").mkdir(parents=True)
         (self.home / ".claude" / "CLAUDE.md").write_text(self.kernel, encoding="utf-8")
         (self.home / ".codex" / "AGENTS.md").write_text(
             self.kernel + "\n## Codex routing\nLocal suffix.\n", encoding="utf-8"
+        )
+        (self.home / ".gemini" / "config" / "AGENTS.md").write_text(
+            self.kernel + "\n## Graphify\nGraphify suffix.\n", encoding="utf-8"
         )
         (self.home / "AGENTS.md").write_text(
             self.kernel + "\n## Graphify\nGraphify suffix.\n", encoding="utf-8"

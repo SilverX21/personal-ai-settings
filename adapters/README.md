@@ -8,7 +8,7 @@ Each folder under `adapters/` holds the tool-specific layer built on top of the 
 | --- | --- | --- | --- |
 | Claude Code | [`claude/`](claude/README.md) | `~/.claude/CLAUDE.md` | Exact `AGENTS.md` (no suffix) |
 | Codex | [`codex/`](codex/README.md) | `~/.codex/AGENTS.md` | `AGENTS.md` + `codex/AGENTS.suffix.md.in` (`{repo}` expanded) |
-| Antigravity / Gemini | [`antigravity/`](antigravity/README.md) | `~/AGENTS.md` | `AGENTS.md` + `antigravity/AGENTS.suffix.md` |
+| Antigravity / Gemini | [`antigravity/`](antigravity/README.md) | `~/.gemini/config/AGENTS.md` + `~/AGENTS.md` | `AGENTS.md` + `antigravity/AGENTS.suffix.md` |
 | OpenCode | [`opencode/`](opencode/README.md) | `~/.config/opencode/AGENTS.md` | `AGENTS.md` + `opencode/AGENTS.suffix.md` |
 | GitHub Copilot | [`copilot/`](copilot/README.md) | Project `.github/copilot-instructions.md` | Source format of `agents/*.md` |
 
