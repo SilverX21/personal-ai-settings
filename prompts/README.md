@@ -4,6 +4,8 @@ Two one-off prompts that generate or update a project's `AGENTS.md` so every AI 
 
 For day-to-day tasks, use the short templates in [`templates.md`](templates.md). Each one states the check to run, the evidence to show and where to stop.
 
+For bigger ideas to try in any project (optimize, explain, connect tools, review), use [`claude-code-tips.md`](claude-code-tips.md).
+
 Both seed from the kernel in this repo's root `AGENTS.md`. Rules live in the kernel; the prompts only tell the agent how to apply them.
 
 ## Which one?

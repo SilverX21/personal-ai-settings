@@ -18,6 +18,8 @@ Based on [Boris Cherny's thread on how he uses Claude Code](https://x.com/bchern
 
 **Only the principle docs:** run `/principle-docs` in the project.
 
+**A quick win in any project:** copy a prompt from [`claude-code-tips.md`](../prompts/claude-code-tips.md).
+
 **New project:** run [`new-project.md`](../prompts/new-project.md). It offers the principle docs. Add the rest
 when their "Adopt when" is true.
 
