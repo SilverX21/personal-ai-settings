@@ -36,12 +36,15 @@ Give both: the repo path, the merge base, the diff commands, the intent, the pat
 
 > Look for: missing authentication or authorization, access to another user's or tenant's data, injection, unsafe outbound calls, secrets or personal data in code, logs or responses, unsafe parsing, and weakened limits or defaults. Name who the attacker is and what they gain. Don't report a risk the threat model accepts, unless the change breaks its limits or its "revisit when" is met; then say which.
 
+**Re-review after fixes:** start one reviewer with both briefs and the earlier findings. It reads only what changed since the last review and what that touches. Do a full run if you can't isolate those changes, or if they add a new route, query, secret, outbound call, dependency or permission.
+
 ## 3. Check the findings
 
 1. Open the code behind each finding and try to disprove it. Drop the ones that fail and count them.
-2. Merge duplicates. Keep the higher severity you can justify.
-3. On a re-review, also check that each earlier finding is really fixed and that the fix broke nothing.
-4. If a reviewer failed or returned nothing usable, run it once more. If it fails again, the verdict is "not reviewed". Never fill in for it.
+2. Settle each reviewer question, and each "not checked" item that names a possible failure in behaviour the change touches or relies on. Follow the code to where the behaviour is decided (the request sent, the query run), not just to the call. Then make it a finding, or close it with the file:line that rules it out. If you can't do either, it is unresolved.
+3. Merge duplicates. Keep the higher severity you can justify.
+4. On a re-review, also check that each earlier finding is really fixed and that the fix broke nothing.
+5. If a reviewer failed or returned nothing usable, run it once more. If it fails again, the verdict is "not reviewed". Never fill in for it.
 
 ## 4. Report
 
@@ -49,7 +52,7 @@ Start with the verdict and what it covers: base, commit, and "plus uncommitted c
 
 - **Fix first:** at least one Critical or High finding.
 - **Ready:** none. Medium and Low may remain.
-- **Not reviewed:** a reviewer didn't finish, or part of the diff wasn't read. Say what.
+- **Not reviewed:** a reviewer didn't finish, part of the diff wasn't read, or an unresolved item would be Critical or High if true. Say what. A confirmed Critical or High still means "Fix first".
 
 Then the findings table, with the columns, types, severities and order from [`core/code-review.md`](../../core/code-review.md). Read it through the shell, because the installed skill is a symlink:
 
@@ -57,14 +60,26 @@ Then the findings table, with the columns, types, severities and order from [`co
 cat "${CLAUDE_SKILL_DIR}/../../core/code-review.md"
 ```
 
-Below the table: open questions, how many findings you dropped and why, and what wasn't checked. Always say that no tests or scanners ran.
+Below the table: unresolved items and what would settle each, questions only the owner can answer, how many findings you dropped and why (say 0 if none), and what else wasn't checked. Always say that no tests or scanners ran.
 
-Close with the next step: `/fix-finding <ids>`, then this gate again. Any new commit or edit makes the verdict out of date.
+Then sort the open findings:
+
+- **Fix now:** Critical, High, any security finding this change introduces, and anything that stops the change doing what it is meant to do.
+- **Note:** everything else, including gaps older than the change. List them for the PR's known issues or a work item. Don't propose fixing them in this change.
+
+Close with one next step:
+
+- **Nothing to fix now:** stop. Don't suggest another review.
+- **First review, something to fix now:** fix those ids only (`/fix-finding <ids>`), then one re-review.
+- **After a re-review, something still to fix now:** stop and ask the user: fix and review once more, split it out, or drop that part of the change. Never call it Ready to get out of the loop.
+
+One re-review is the limit unless the user asks for more. A full run forced by new risky code counts as that re-review. If you can't tell whether this is a first review, ask. Any new commit or edit still makes the verdict out of date, so leave noted items alone after a Ready.
 
 Save a review file only when asked, in the format from the same document. "Ready" is not an approval: a person approves and merges.
 
 ## Why this design
 
 - The author's session misses its own mistakes, so the reviewers start fresh and the parent only checks evidence.
+- A deep review can always find something more. The limit keeps small findings from holding up the work, and a serious one goes to the user instead of another round.
 - The reviewers don't use the upstream `code-review` skill: it compares a change with standards and spec, and doesn't hunt for bugs. Use that one for style and conventions.
 - It doesn't run the app: that is the `verify` skill.
