@@ -422,6 +422,9 @@ agy --remove steps Explore >/dev/null
 t "--remove removes both"                 '! [ -L "$G/cfg/skills/steps" ] && ! [ -L "$G/cfg/agents/Explore" ]'
 mkdir -p "$G/cfg/agents/Explore"
 t "existing folder stops the install"     '! agy Explore >/dev/null && ! [ -L "$G/cfg/agents/Explore" ]'
+agy plan-docs >/dev/null
+printf -- '---\nname: zz-bad\n---\nbody\n' > "$G/repo/agents/zz-bad.md"
+t "bad agent fails, installed ones stay"  '! agy >/dev/null && [ -f "$G/cfg/agents/plan-docs/agent.md" ]'
 fi
 
 # --- install.sh ---------------------------------------------------------------------------

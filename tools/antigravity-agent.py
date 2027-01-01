@@ -69,13 +69,13 @@ def convert(name, text):
 
 def main(src_dir, out_dir):
     out = Path(out_dir)
+    # Convert everything before touching out_dir: installed links point into it.
+    agents = {f.stem: convert(f.stem, f.read_text())
+              for f in sorted(Path(src_dir).glob("*.md")) if f.name != "README.md"}
     shutil.rmtree(out, ignore_errors=True)  # generated only, so stale agents go too
-    for f in sorted(Path(src_dir).glob("*.md")):
-        if f.name == "README.md":
-            continue
-        target = out / f.stem / "agent.md"
-        target.parent.mkdir(parents=True)
-        target.write_text(convert(f.stem, f.read_text()))
+    for name, text in agents.items():
+        (out / name).mkdir(parents=True)
+        (out / name / "agent.md").write_text(text)
 
 
 if __name__ == "__main__":

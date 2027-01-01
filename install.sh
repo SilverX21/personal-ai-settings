@@ -42,7 +42,7 @@ build_agents() {
   if [ "$TOOL" = antigravity ]; then
     # No fallback to the sources: Antigravity cannot load an unconverted agent.
     python3 -I "$REPO/tools/antigravity-agent.py" "$REPO/agents" "$REPO/.build/antigravity" ||
-      { echo "error: agent conversion for Antigravity failed (needs python3)" >&2; exit 1; }
+      { echo "error: agent conversion for Antigravity failed, see the message above" >&2; exit 1; }
   elif ! command -v python3 >/dev/null 2>&1; then
     rm -rf "$REPO/.build/agents"
     echo "warning: python3 not found, agents are linked unconverted (model/tools ignored by Claude Code)" >&2
