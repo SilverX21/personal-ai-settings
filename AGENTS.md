@@ -66,6 +66,12 @@ Types: security · general bug · business-logic bug · logic bug · compilation
 performance · accessibility · style/best practice.
 Critical + High are fixed in the same session; Medium + Low before the next feature.
 
+## Skill corrections
+
+When I correct output that a skill produced, fix the output first. If the
+correction would apply next time, name the skill at fault and propose the
+change to its SKILL.md as a diff. Apply it only after my OK.
+
 ---
 
 ## Stack standards
