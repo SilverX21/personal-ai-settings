@@ -15,7 +15,7 @@ core/             tool-agnostic rules for working with AI (communication, engine
 tools/            validators, health checker (check_ai_config.py), multi-tool instruction sync (sync_ai_config.py), tests
 tests/            isolated unittest suites (never touch live $HOME)
 upstream.md       third-party skills I use (not stored here)
-install.sh        link chosen skills/agents into ~/.claude
+install.sh        link chosen skills/agents into ~/.claude (--antigravity: ~/.gemini/config)
 AGENTS.md         short version of the best practices, for any tool
 ```
 
@@ -162,6 +162,20 @@ The table above is a snapshot. The live catalog is the output of `./install.sh`.
 **Done when:** `./install.sh` shows `linked` for every item you chose and the step 8 command lists your agents.
 
 `./install.sh --help` prints the script's own usage.
+
+### Antigravity
+
+Put `--antigravity` first and the same commands work on `~/.gemini/config`
+(override with `ANTIGRAVITY_CONFIG_DIR`):
+
+```sh
+./install.sh --antigravity                  # list
+./install.sh --antigravity steps Explore    # install
+./install.sh --antigravity --remove steps   # remove
+```
+
+Agents are converted to `.build/antigravity/`; re-run after editing one. See
+[`adapters/antigravity/`](adapters/antigravity/README.md) for the limits.
 
 ## Links between skills and agents
 

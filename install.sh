@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Link skills and agents from this repo into ~/.claude (or $CLAUDE_CONFIG_DIR).
+# Link skills and agents from this repo into ~/.claude (or $CLAUDE_CONFIG_DIR),
+# or with --antigravity into ~/.gemini/config (or $ANTIGRAVITY_CONFIG_DIR).
 #
 #   ./install.sh                  list everything: type, links, status
 #   ./install.sh NAME [NAME...]   install them plus everything they `requires:`
 #   ./install.sh --remove NAME... remove links this script made (never real files)
+#   ./install.sh --antigravity [NAME... | --remove NAME...]   same, for Antigravity
 #
 # Links are declared in each file's frontmatter, one line each, comma separated:
 #   requires:   installed together with it (resolved recursively)
@@ -16,11 +18,18 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CLAUDE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+TOOL=claude
+if [ "${1:-}" = --antigravity ]; then TOOL=antigravity; shift; fi
+if [ "$TOOL" = antigravity ]; then
+  DEST="${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}"; CMD="./install.sh --antigravity"
+else
+  DEST="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; CMD="./install.sh"
+fi
 
 # --- repo layout -----------------------------------------------------------------
-# skills/<name>/  ->  $CLAUDE/skills/<name>
-# agents/<name>.md -> $CLAUDE/agents/<name>.md
+# skills/<name>/  ->  $DEST/skills/<name>
+# agents/<name>.md -> $DEST/agents/<name>.md
+# Antigravity: same for skills; agents/<name>.md -> $DEST/agents/<name>/ (holds agent.md)
 src_of() {
   if [ -d "$REPO/skills/$1" ]; then echo "$REPO/skills/$1"
   elif [ -f "$REPO/agents/$1.md" ]; then echo "$REPO/agents/$1.md"
@@ -30,7 +39,11 @@ src_of() {
 # python3 is optional: without it, or if conversion fails, agents link to their sources
 # (Claude Code then ignores Copilot-style model/tools) and install still works.
 build_agents() {
-  if ! command -v python3 >/dev/null 2>&1; then
+  if [ "$TOOL" = antigravity ]; then
+    # No fallback to the sources: Antigravity cannot load an unconverted agent.
+    python3 -I "$REPO/tools/antigravity-agent.py" "$REPO/agents" "$REPO/.build/antigravity" ||
+      { echo "error: agent conversion for Antigravity failed (needs python3)" >&2; exit 1; }
+  elif ! command -v python3 >/dev/null 2>&1; then
     rm -rf "$REPO/.build/agents"
     echo "warning: python3 not found, agents are linked unconverted (model/tools ignored by Claude Code)" >&2
   elif ! python3 -I "$REPO/tools/claude-agent.py" "$REPO/agents" "$REPO/.build/agents"; then
@@ -39,14 +52,15 @@ build_agents() {
   fi
 }
 target_of() { # <name> <src>: what the installed link should point to
-  if [ "$(kind_of "$2")" = agent ] && [ -f "$REPO/.build/agents/$1.md" ]; then echo "$REPO/.build/agents/$1.md"
+  if [ "$(kind_of "$2")" = agent ] && [ "$TOOL" = antigravity ]; then echo "$REPO/.build/antigravity/$1"
+  elif [ "$(kind_of "$2")" = agent ] && [ -f "$REPO/.build/agents/$1.md" ]; then echo "$REPO/.build/agents/$1.md"
   else echo "$2"; fi
 }
 kind_of() { case "$1" in "$REPO"/skills/*) echo skill;; *) echo agent;; esac; }
 dst_of() {
   case "$(kind_of "$2")" in
-    skill) echo "$CLAUDE/skills/$1";;
-    agent) echo "$CLAUDE/agents/$1.md";;
+    skill) echo "$DEST/skills/$1";;
+    agent) if [ "$TOOL" = antigravity ]; then echo "$DEST/agents/$1"; else echo "$DEST/agents/$1.md"; fi;;
   esac
 }
 frontmatter() {
@@ -69,7 +83,7 @@ check_unique() {
   [ -z "$dup" ] || { echo "error: name used by both a skill and an agent: $dup" >&2; exit 1; }
 }
 
-# --- status of one item in $CLAUDE -----------------------------------------------
+# --- status of one item in $DEST -----------------------------------------------
 status_of() { # <name>  -> not-installed | linked | old-link | other-link | copy-same | copy-differs
   local src dst tgt; src="$(src_of "$1")"; dst="$(dst_of "$1" "$src")"; tgt="$(target_of "$1" "$src")"
   if [ -L "$dst" ]; then
@@ -107,7 +121,7 @@ list() {
   fi
   cat <<EOF
 
-target: $CLAUDE
+target: $DEST
 status: not-installed | linked (ok) | old-link (ours, re-run install to point at the converted copy) |
         other-link (points elsewhere) | copy-same (real copy, identical) | copy-differs (real copy, outdated or edited)
 EOF
@@ -128,7 +142,7 @@ install() {
   local n why line src dst st conflicts="" count=0
   for n in "$@"; do collect "$n" "you asked"; done
 
-  echo "plan (target: $CLAUDE)"
+  echo "plan (target: $DEST)"
   while IFS='|' read -r n why; do
     [ -n "$n" ] || continue
     src="$(src_of "$n")"; dst="$(dst_of "$n" "$src")"; st="$(status_of "$n")"
@@ -171,7 +185,7 @@ install() {
     [ -n "$n" ] || continue
     local w; for w in $(links "$(src_of "$n")" works-with); do
       case "$SEEN" in *" $w "*) continue;; esac
-      if src_of "$w" >/dev/null; then echo "  note: $n works with $w (not installed: ./install.sh $w)"
+      if src_of "$w" >/dev/null; then echo "  note: $n works with $w (not installed: $CMD $w)"
       else echo "  note: $n works with $w (upstream skill, not in this repo: see upstream.md)"; fi
     done
   done <<< "$PLAN"

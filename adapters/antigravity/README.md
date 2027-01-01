@@ -6,6 +6,15 @@
 | --- | --- | --- |
 | Global instructions (Antigravity) | `~/.gemini/config/AGENTS.md` | Root `AGENTS.md` + `AGENTS.suffix.md` (Graphify workflow rules) |
 | Home hierarchy fallback | `~/AGENTS.md` | Root `AGENTS.md` + `AGENTS.suffix.md` (for tools walking up to `$HOME`) |
+| Skills | `~/.gemini/config/skills/<name>/` | `./install.sh --antigravity`, symlink to `skills/<name>` |
+| Agents | `~/.gemini/config/agents/<name>/agent.md` | Same, symlink to a copy converted by `tools/antigravity-agent.py` |
+
+## Agent conversion
+
+- Tools map to Antigravity names; `disallowedTools` are subtracted.
+- `Agent`, `TodoWrite`, `Skill` and `MCPSearch` have no mapping and are dropped, so delegating agents may not delegate.
+- Model: Haiku to `flash`, Opus to `pro`, everything else `inherit`.
+- Skills that use `${CLAUDE_SKILL_DIR}` (`ado-deliver`, `fix-finding`, `principle-docs`, `review-gate`, `test-affected`) are linked as they are; their file and script commands will probably fail.
 
 ## Notes
 

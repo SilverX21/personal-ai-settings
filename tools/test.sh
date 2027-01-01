@@ -6,7 +6,8 @@
 # Covers: hooks/protect-files.sh (env files, lockfiles, committed migrations), dotnet-master guard.sh (project detection, secret files, rm in command position,
 # force-push and deletes of main/master: refspecs, wildcards, :, @/HEAD, --all/--mirror/--tags,
 # cd before the push, push.default, remote.<name>.push),
-# tools/claude-agent.py (model/tools conversion), install.sh (install, links, conflicts,
+# tools/claude-agent.py (model/tools conversion), tools/antigravity-agent.py and
+# install.sh --antigravity (section antigravity), install.sh (install, links, conflicts,
 # --remove), each skill's scripts/validate_skill.py, the test-affected, fix-finding and
 # ado-deliver helper scripts (sections test-affected, findings, ado-remote), tools/patch-benai-mods.sh
 # (made-up fixtures, never the real mods), links and listings in concepts/, and this
@@ -35,7 +36,7 @@ section() { printf '%s\n' "$1"; }
 
 # Section filter: ./tools/test.sh [section...]. No arguments runs everything.
 SQ="'"
-SECTIONS="guard.sh protect-files claude-agent.py install.sh validate_skill.py check-ai-config sync-ai-config test-affected findings ado-remote patch-benai-mods concepts runner"
+SECTIONS="guard.sh protect-files claude-agent.py antigravity install.sh validate_skill.py check-ai-config sync-ai-config test-affected findings ado-remote patch-benai-mods concepts runner"
 for a in "$@"; do
   case " $SECTIONS " in *" $a "*) ;; *) echo "error: unknown section '$a' (known: $SECTIONS)" >&2; exit 2 ;; esac
 done
@@ -399,6 +400,28 @@ t "model: inherit agent not written"     '! [ -e "$C/out/inherit.md" ]'
 t "model alias doesn't warn"             '! grep -q "model line dropped" "$C/err"'
 t "Claude-format agent (mcp__) not written" '! [ -e "$C/out/claude.md" ]'
 
+fi
+
+# --- antigravity -------------------------------------------------------------------------
+if begin "antigravity"; then
+G="$W/agy"; mkdir -p "$G/in"
+printf -- '---\nname: full\ndescription: d\nmodel: ["Claude Opus 5.5 (anthropic)"]\ntools: [read, edit, execute, agent]\n---\nbody\n' > "$G/in/full.md"
+printf -- '---\nname: ro\ndescription: d\nmodel: haiku\ndisallowedTools: Write, Edit, Bash\n---\nbody\n' > "$G/in/ro.md"
+python3 -I "$REPO/tools/antigravity-agent.py" "$G/in" "$G/out" 2>"$G/err"
+t "tools and opus tier converted"         'grep -qx "tools: \[read_file, edit_file, write_file, run_command, manage_task\]" "$G/out/full/agent.md" && grep -qx "model: pro" "$G/out/full/agent.md"'
+t "disallowedTools are honoured"          'grep -qx "tools: \[read_file, search_web\]" "$G/out/ro/agent.md" && grep -qx "model: flash" "$G/out/ro/agent.md"'
+t "dropped tool is reported"              'grep -q "full: no Antigravity tool for Agent" "$G/err"'
+
+rsync -a --exclude .git --exclude .build "$REPO/" "$G/repo/"
+agy() { ANTIGRAVITY_CONFIG_DIR="$G/cfg" CLAUDE_CONFIG_DIR="$G/claude" "$G/repo/install.sh" --antigravity "$@" 2>/dev/null; }
+agy steps Explore >/dev/null
+t "skill and agent linked"                '[ -f "$G/cfg/skills/steps/SKILL.md" ] && [ -f "$G/cfg/agents/Explore/agent.md" ]'
+t "list shows both linked"                '[ "$(agy | grep -Ec "^(steps|Explore) .* linked$")" = 2 ]'
+t "Claude folder untouched"               '! [ -e "$G/claude" ]'
+agy --remove steps Explore >/dev/null
+t "--remove removes both"                 '! [ -L "$G/cfg/skills/steps" ] && ! [ -L "$G/cfg/agents/Explore" ]'
+mkdir -p "$G/cfg/agents/Explore"
+t "existing folder stops the install"     '! agy Explore >/dev/null && ! [ -L "$G/cfg/agents/Explore" ]'
 fi
 
 # --- install.sh ---------------------------------------------------------------------------
