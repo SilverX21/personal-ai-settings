@@ -13,10 +13,12 @@ $ARGUMENTS
 
 ## Steps
 
+`<skill>` is this skill's folder: `${CLAUDE_SKILL_DIR}`. If you still see a variable name there, use the folder that holds this SKILL.md.
+
 1. Go to the repository root (`cd "$(git rev-parse --show-toplevel)"`), then map files to commands. With no files above, use what git reports changed:
 
    ```bash
-   python3 -I "${CLAUDE_SKILL_DIR}/scripts/map_tests.py" --from-git
+   python3 -I "<skill>/scripts/map_tests.py" --from-git
    ```
 
    With files, pass them after `--` instead of `--from-git`, each in single quotes (a `'` inside is written `'\''`), because they come from the user: `map_tests.py -- 'src/a.ts' 'src/b.ts'`. The output is JSON: `commands` (each with `file` and `cmd`) `unmapped` (each with `file` and `reason`) and `skipped` (deleted files and files that are not code, each with `file` and `reason`).

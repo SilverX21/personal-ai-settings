@@ -54,10 +54,12 @@ Start with the verdict and what it covers: base, commit, and "plus uncommitted c
 - **Ready:** none. Medium and Low may remain.
 - **Not reviewed:** a reviewer didn't finish, part of the diff wasn't read, or an unresolved item would be Critical or High if true. Say what. A confirmed Critical or High still means "Fix first".
 
+`<skill>` is this skill's folder: `${CLAUDE_SKILL_DIR}`. If you still see a variable name there, use the folder that holds this SKILL.md.
+
 Then the findings table, with the columns, types, severities and order from [`core/code-review.md`](../../core/code-review.md). Read it through the shell, because the installed skill is a symlink:
 
 ```bash
-cat "${CLAUDE_SKILL_DIR}/../../core/code-review.md"
+cat "<skill>/../../core/code-review.md"
 ```
 
 Below the table: unresolved items and what would settle each, questions only the owner can answer, how many findings you dropped and why (say 0 if none), and what else wasn't checked. Always say that no tests or scanners ran.

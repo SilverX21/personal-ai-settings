@@ -425,6 +425,16 @@ t "existing folder stops the install"     '! agy Explore >/dev/null && ! [ -L "$
 agy plan-docs >/dev/null
 printf -- '---\nname: zz-bad\n---\nbody\n' > "$G/repo/agents/zz-bad.md"
 t "bad agent fails, installed ones stay"  '! agy >/dev/null && [ -f "$G/cfg/agents/plan-docs/agent.md" ]'
+rm "$G/repo/agents/zz-bad.md"
+# Antigravity leaves ${CLAUDE_SKILL_DIR} as written, so skills need the <skill> fallback.
+for s in ado-deliver fix-finding principle-docs review-gate test-affected; do
+  f="$G/repo/skills/$s/SKILL.md"
+  t "$s names its folder once, with fallback" '[ "$(grep -c "CLAUDE_SKILL_DIR" "$f")" = 1 ] && grep -q "use the folder that holds this SKILL.md" "$f"'
+  agy "$s" >/dev/null
+  for p in $(grep -oE '<skill>/[A-Za-z0-9_./-]+' "$f" | sed 's/^<skill>//'); do
+    t "$s: $p resolves through the link"  '[ -f "$G/cfg/skills/$s$p" ]'
+  done
+done
 fi
 
 # --- install.sh ---------------------------------------------------------------------------

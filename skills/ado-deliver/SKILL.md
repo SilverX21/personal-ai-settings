@@ -12,7 +12,9 @@ Deliver the staged changes: work item, branch, commit, push, pull request. Typin
 $ARGUMENTS
 </input>
 
-`<helper>` below means `python3 -I "${CLAUDE_SKILL_DIR}/scripts/ado_remote.py"`. It only parses, validates and formats text.
+`<skill>` is this skill's folder: `${CLAUDE_SKILL_DIR}`. If you still see a variable name there, use the folder that holds this SKILL.md.
+
+`<helper>` below means `python3 -I "<skill>/scripts/ado_remote.py"`. It only parses, validates and formats text.
 
 **Quoting.** Every value you put in a shell command goes in single quotes, with each `'` inside written as `'\''`. Never use double quotes: `$(...)` and backticks would run. This covers the org, project and repo (they come from a remote URL), the work item id and type, the branch, the title and the message.
 

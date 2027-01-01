@@ -18,7 +18,9 @@ Input is finding ids (`1 3`, `#2`) and, optionally, a review file path.
 
 ## 1. Find the findings
 
-- **File given:** use it. Read it with `python3 -I "${CLAUDE_SKILL_DIR}/scripts/findings.py" list-open '<file>'`. It prints the open findings as JSON and fails on duplicate ids or a missing Status column.
+`<skill>` is this skill's folder: `${CLAUDE_SKILL_DIR}`. If you still see a variable name there, use the folder that holds this SKILL.md.
+
+- **File given:** use it. Read it with `python3 -I "<skill>/scripts/findings.py" list-open '<file>'`. It prints the open findings as JSON and fails on duplicate ids or a missing Status column.
 - **No file:** use the findings table in this conversation. If there is none, ask for the review file path and stop.
 - **No ids** (with or without a file): list the open findings, propose the Critical and High ones, and ask once which to fix.
 - **Ids given but not open or not found:** say which and skip them. Do not guess.
@@ -34,7 +36,7 @@ The table format and Status values are defined in [`core/code-review.md`](../../
 5. Set the Status when the file is the source:
 
    ```bash
-   python3 -I "${CLAUDE_SKILL_DIR}/scripts/findings.py" set-status '<file>' '<id>' 'fixed'
+   python3 -I "<skill>/scripts/findings.py" set-status '<file>' '<id>' 'fixed'
    ```
 
    Put every value in single quotes (a `'` inside is written `'\''`), never double quotes: the Status text can hold `$` or backticks.

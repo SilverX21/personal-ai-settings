@@ -10,10 +10,12 @@ Documents: $ARGUMENTS
 
 ## 1. Read the guide
 
+`<skill>` is this skill's folder: `${CLAUDE_SKILL_DIR}`. If you still see a variable name there, use the folder that holds this SKILL.md.
+
 The guide holds the rules for these documents. Follow it; this skill only adds the order of work. Read it through the shell, because the installed skill is a symlink:
 
 ```bash
-cat "${CLAUDE_SKILL_DIR}/../../concepts/principle-docs.md"
+cat "<skill>/../../concepts/principle-docs.md"
 ```
 
 Templates are next to it: `concepts/templates/PRODUCT.md`, `DESIGN.md` and `SECURITY.md`. Read only the ones you need.

@@ -14,7 +14,10 @@
 - Tools map to Antigravity names; `disallowedTools` are subtracted.
 - `Agent`, `TodoWrite`, `Skill` and `MCPSearch` have no mapping and are dropped, so delegating agents may not delegate.
 - Model: Haiku to `flash`, Opus to `pro`, everything else `inherit`.
-- Skills that use `${CLAUDE_SKILL_DIR}` (`ado-deliver`, `fix-finding`, `principle-docs`, `review-gate`, `test-affected`) are linked as they are; their file and script commands will probably fail.
+
+## Skill paths
+
+Antigravity does not replace `${CLAUDE_SKILL_DIR}`. A skill that runs its own files names the folder once as `<skill>`, with the fallback "the folder that holds this SKILL.md", and uses `<skill>/...` in commands.
 
 ## Notes
 
