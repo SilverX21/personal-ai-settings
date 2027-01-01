@@ -37,6 +37,7 @@ sync by hand.
 - Never simplify away: input validation at trust boundaries, error handling that
   prevents data loss, security, accessibility basics, anything explicitly requested.
 - Comments explain **why**, never **what**. Only when code can't say it itself.
+- Comments must be short and direct.
 
 ## Workflow
 

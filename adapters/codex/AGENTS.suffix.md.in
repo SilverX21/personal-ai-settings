@@ -13,3 +13,7 @@ For Azure tasks, read the repository Azure skill at `{repo}/skills/azure-master/
 For Terraform or `.tf`/`.tfvars` tasks, read the repository Terraform skill at `{repo}/skills/terraform-master/SKILL.md` and its sibling `references/` alongside any project-specific rules. Do not consult `~/.agents/skills/terraform-master` or `~/.codex/skills/terraform-master` copies.
 
 If any repository skill file cannot be read, report the blocker instead of falling back. For unrelated tasks, skip these skills and their references.
+
+# graphify
+- **graphify** (`~/.Codex/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
+When the user types `/graphify`, invoke the Skill tool with `skill: "graphify"` before doing anything else.
