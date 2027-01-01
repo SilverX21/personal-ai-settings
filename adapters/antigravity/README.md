@@ -13,6 +13,7 @@
 
 - Tools map to Antigravity names; `disallowedTools` are subtracted.
 - `Agent`, `TodoWrite`, `Skill` and `MCPSearch` have no mapping and are dropped, so delegating agents may not delegate.
+- A `disallowedTools` entry the converter does not know fails the conversion. Until it is fixed, agents cannot be installed; skills, listing and `--remove` still work.
 - Model: Haiku to `flash`, Opus to `pro`, everything else `inherit`.
 
 ## Skill paths

@@ -39,11 +39,12 @@ src_of() {
 # Agents that need conversion get a generated copy in .build/agents; the others link to the source.
 # python3 is optional: without it, or if conversion fails, agents link to their sources
 # (Claude Code then ignores Copilot-style model/tools) and install still works.
+BUILD_FAILED=""   # Antigravity only: install() refuses agents, everything else still works
 build_agents() {
   if [ "$TOOL" = antigravity ]; then
     # No fallback to the sources: Antigravity cannot load an unconverted agent.
     python3 -I "$REPO/tools/antigravity-agent.py" "$REPO/agents" "$REPO/.build/antigravity" ||
-      { echo "error: agent conversion for Antigravity failed, see the message above" >&2; exit 1; }
+      { BUILD_FAILED=1; echo "warning: agent conversion for Antigravity failed, see the message above" >&2; }
   elif ! command -v python3 >/dev/null 2>&1; then
     rm -rf "$REPO/.build/agents"
     echo "warning: python3 not found, agents are linked unconverted (model/tools ignored by Claude Code)" >&2
@@ -84,6 +85,10 @@ check_unique() {
   [ -z "$dup" ] || { echo "error: name used by both a skill and an agent: $dup" >&2; exit 1; }
 }
 
+# What a real (non-link) entry at the destination is compared with. Antigravity agents are
+# folders, so only the converted folder can match.
+ref_of() { if [ "$TOOL" = antigravity ]; then target_of "$1" "$2"; else echo "$2"; fi; }
+
 # --- status of one item in $DEST -----------------------------------------------
 status_of() { # <name>  -> not-installed | linked | old-link | other-link | copy-same | copy-differs
   local src dst tgt; src="$(src_of "$1")"; dst="$(dst_of "$1" "$src")"; tgt="$(target_of "$1" "$src")"
@@ -92,7 +97,7 @@ status_of() { # <name>  -> not-installed | linked | old-link | other-link | copy
     elif [ "$dst" -ef "$src" ]; then echo old-link   # our own link, now needs the converted copy
     else echo other-link; fi
   elif [ -e "$dst" ]; then
-    if diff -rq "$src" "$dst" >/dev/null 2>&1; then echo copy-same; else echo copy-differs; fi
+    if diff -rq "$(ref_of "$1" "$src")" "$dst" >/dev/null 2>&1; then echo copy-same; else echo copy-differs; fi
   else echo not-installed; fi
 }
 
@@ -142,6 +147,12 @@ collect() { # <name> <why>
 install() {
   local n why line src dst st conflicts="" count=0
   for n in "$@"; do collect "$n" "you asked"; done
+  if [ -n "$BUILD_FAILED" ]; then
+    for n in $SEEN; do
+      [ "$(kind_of "$(src_of "$n")")" = skill ] ||
+        { echo "error: agents cannot be installed until the conversion works. Nothing was linked." >&2; exit 1; }
+    done
+  fi
 
   echo "plan (target: $DEST)"
   while IFS='|' read -r n why; do
@@ -161,7 +172,7 @@ install() {
       echo "  $n [$st] $dst" >&2
       case "$st" in
         copy-differs) echo "    $(newer_side "$src" "$dst") (by file mtime)" >&2
-                      echo "    see the difference:  diff -r \"$src\" \"$dst\"" >&2;;
+                      echo "    see the difference:  diff -r \"$(ref_of "$n" "$src")\" \"$dst\"" >&2;;
         other-link)   echo "    it is a link to:     $(readlink "$dst")$([ -e "$dst" ] || echo " (missing target)")" >&2
                       echo "    remove the link:     rm \"$dst\"" >&2;;
       esac

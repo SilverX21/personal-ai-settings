@@ -430,8 +430,14 @@ mkdir -p "$G/cfg/agents/Explore"
 t "existing folder stops the install"     '! agy Explore >/dev/null && ! [ -L "$G/cfg/agents/Explore" ]'
 agy plan-docs >/dev/null
 printf -- '---\nname: zz-bad\n---\nbody\n' > "$G/repo/agents/zz-bad.md"
-t "bad agent fails, installed ones stay"  '! agy >/dev/null && [ -f "$G/cfg/agents/plan-docs/agent.md" ]'
+t "bad agent fails, installed ones stay"  '! agy plan-docs >/dev/null && [ -f "$G/cfg/agents/plan-docs/agent.md" ]'
+t "bad agent blocks agent installs only"  'agy >/dev/null && agy --help >/dev/null && agy verify >/dev/null && [ -L "$G/cfg/skills/verify" ] && agy --remove plan-docs >/dev/null && ! [ -L "$G/cfg/agents/plan-docs" ]'
 rm "$G/repo/agents/zz-bad.md"
+agy >/dev/null
+mkdir -p "$G/cfg/agents" && cp -R "$G/repo/.build/antigravity/DocsExplorer" "$G/cfg/agents/DocsExplorer"
+t "real copy of converted agent is same"  'agy | grep -Eq "^DocsExplorer .* copy-same$"'
+echo x >> "$G/cfg/agents/DocsExplorer/agent.md"
+t "diff hint names the converted copy"    'ANTIGRAVITY_CONFIG_DIR="$G/cfg" "$G/repo/install.sh" --antigravity DocsExplorer 2>&1 | grep -q "diff -r \".*/\.build/antigravity/DocsExplorer\""'
 rm -rf "$G/cfg" "$G/claude"
 agy --all >/dev/null
 CLAUDE_CONFIG_DIR="$G/claude" "$G/repo/install.sh" --all >/dev/null 2>&1
