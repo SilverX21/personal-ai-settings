@@ -7,8 +7,8 @@ permissions are written; no model, so the agent inherits the session's.
 
   opencode-agent.py SRC_DIR OUT_DIR [SKILLS_DIR...]
 
-Agents with `tools:` may read SKILLS_DIRs without asking; edits there and other outside
-folders ask.
+Agents with `tools:` ask before shell, edit and webfetch. They may read SKILLS_DIRs
+without asking; other outside folders ask.
 """
 import importlib.util
 import json
@@ -38,6 +38,8 @@ ACTION_MAP = {
 }
 # Real tool names with no OpenCode equivalent: safe to deny, nothing to remove.
 UNMAPPED = {"MCPSearch", "NotebookEdit", "TodoWrite"}
+# These change things or send data out, so a `tools:` entry must not auto-approve them.
+ASK_ACTIONS = {"shell", "edit", "webfetch"}
 # A broad `read` allow would override OpenCode's own prompt for secrets files.
 ENV_RULES = [("read", "*.env", "ask"), ("read", "*.env.*", "ask"), ("read", "*.env.example", "allow")]
 
@@ -51,14 +53,12 @@ def rules_for(name, keys, skill_dirs):
             print(f"note: {name}: no OpenCode permission for {', '.join(dropped)}", file=sys.stderr)
         allowed = list(dict.fromkeys(ACTION_MAP[s] for s in source if s in ACTION_MAP))
         rules.append(("*", "*", "deny"))
-        rules += [(action, "*", "allow") for action in allowed]
+        rules += [(action, "*", "ask" if action in ASK_ACTIONS else "allow") for action in allowed]
         if "read" in allowed:
             rules += ENV_RULES
         if allowed:  # skills live outside the project; anything else out there asks
             rules.append(("external_directory", "*", "ask"))
             rules += [("external_directory", f"{d}/*", "allow") for d in skill_dirs]
-        if "edit" in allowed:  # the line above is for reading; a silent write there would persist
-            rules += [("edit", f"{d}/*", "ask") for d in skill_dirs]
 
     denied = claude.items(keys["disallowedTools"]) if "disallowedTools" in keys else []
     unknown = [s for s in denied if s not in ACTION_MAP and s not in UNMAPPED]
