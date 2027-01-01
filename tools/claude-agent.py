@@ -64,7 +64,8 @@ def blocks(fm):
 
 def items(block_lines):
     """Value of a key as a list: `[a, "b"]`, `a, b` or a YAML `- a` list."""
-    first, *rest = block_lines
+    # Drop YAML comments: one left on an entry stops it matching a deny list.
+    first, *rest = [re.sub(r"(^|\s)#.*", "", line) for line in block_lines]
     value = first.split(":", 1)[1] + "\n" + "\n".join(rest)
     value = value.strip()
     if not value:

@@ -407,10 +407,16 @@ if begin "antigravity"; then
 G="$W/agy"; mkdir -p "$G/in"
 printf -- '---\nname: full\ndescription: d\nmodel: ["Claude Opus 5.5 (anthropic)"]\ntools: [read, edit, execute, agent]\n---\nbody\n' > "$G/in/full.md"
 printf -- '---\nname: ro\ndescription: d\nmodel: haiku\ndisallowedTools: Write, Edit, Bash\n---\nbody\n' > "$G/in/ro.md"
+printf -- '---\nname: cm\ndescription: d\ndisallowedTools: Write, Edit, Bash # read-only\n---\nbody\n' > "$G/in/cm.md"
+printf -- '---\nname: cml\ndescription: d\ndisallowedTools: [Write, Edit] # x\n---\nbody\n' > "$G/in/cml.md"
 python3 -I "$REPO/tools/antigravity-agent.py" "$G/in" "$G/out" 2>"$G/err"
+t "comment does not weaken the deny list" 'grep -qx "tools: \[read_file, search_web\]" "$G/out/cm/agent.md" && grep -qx "tools: \[read_file, run_command, manage_task, search_web\]" "$G/out/cml/agent.md"'
 t "tools and opus tier converted"         'grep -qx "tools: \[read_file, edit_file, write_file, run_command, manage_task\]" "$G/out/full/agent.md" && grep -qx "model: pro" "$G/out/full/agent.md"'
 t "disallowedTools are honoured"          'grep -qx "tools: \[read_file, search_web\]" "$G/out/ro/agent.md" && grep -qx "model: flash" "$G/out/ro/agent.md"'
 t "dropped tool is reported"              'grep -q "full: no Antigravity tool for Agent" "$G/err"'
+mkdir -p "$G/deny"
+printf -- '---\nname: pat\ndescription: d\ndisallowedTools: Bash(rm *)\n---\nbody\n' > "$G/deny/pat.md"
+t "unknown deny entry fails conversion"   '! python3 -I "$REPO/tools/antigravity-agent.py" "$G/deny" "$G/deny-out" 2>"$G/deny.err" && grep -qF "pat: unknown disallowedTools entry: Bash(rm *)" "$G/deny.err" && ! [ -e "$G/deny-out" ]'
 
 rsync -a --exclude .git --exclude .build "$REPO/" "$G/repo/"
 agy() { ANTIGRAVITY_CONFIG_DIR="$G/cfg" CLAUDE_CONFIG_DIR="$G/claude" "$G/repo/install.sh" --antigravity "$@" 2>/dev/null; }

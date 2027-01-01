@@ -30,6 +30,8 @@ TOOL_MAP = {
 }
 # A source agent with no `tools:` has every tool; Antigravity's default is read-only.
 ALL_TOOLS = ["Read", "Edit", "Write", "Bash", "WebSearch"]
+# Real tool names with no Antigravity equivalent: safe to deny, nothing to remove.
+UNMAPPED = {"Agent", "MCPSearch", "NotebookEdit", "Skill", "TodoWrite"}
 MODEL_TIERS = {"haiku": "flash", "opus": "pro"}
 
 
@@ -54,6 +56,9 @@ def convert(name, text):
             print(f"note: {name}: no Antigravity tool for {', '.join(dropped)}", file=sys.stderr)
     # Must be honoured, or a read-only agent would get write and shell access.
     denied = claude.items(keys["disallowedTools"]) if "disallowedTools" in keys else []
+    unknown = [s for s in denied if s not in TOOL_MAP and s not in UNMAPPED]
+    if unknown:  # ignoring one would grant the tool it was meant to deny
+        raise ValueError(f"{name}: unknown disallowedTools entry: {', '.join(unknown)}")
     tools = list(dict.fromkeys(t for s in source if s not in denied for t in TOOL_MAP.get(s, [])))
 
     lines = [
