@@ -426,6 +426,12 @@ agy plan-docs >/dev/null
 printf -- '---\nname: zz-bad\n---\nbody\n' > "$G/repo/agents/zz-bad.md"
 t "bad agent fails, installed ones stay"  '! agy >/dev/null && [ -f "$G/cfg/agents/plan-docs/agent.md" ]'
 rm "$G/repo/agents/zz-bad.md"
+rm -rf "$G/cfg" "$G/claude"
+agy --all >/dev/null
+CLAUDE_CONFIG_DIR="$G/claude" "$G/repo/install.sh" --all >/dev/null 2>&1
+t "--all links everything for Antigravity"  '[ -n "$(agy)" ] && ! agy | grep -q " not-installed$"'
+t "--all links everything for Claude Code"  '! CLAUDE_CONFIG_DIR="$G/claude" "$G/repo/install.sh" 2>/dev/null | grep -q " not-installed$" && [ -L "$G/claude/skills/steps" ]'
+t "--all refuses extra names"               '! agy --all steps >/dev/null'
 # Antigravity leaves ${CLAUDE_SKILL_DIR} as written, so skills need the <skill> fallback.
 for s in ado-deliver fix-finding principle-docs review-gate test-affected; do
   f="$G/repo/skills/$s/SKILL.md"

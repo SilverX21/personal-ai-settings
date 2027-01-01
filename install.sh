@@ -4,8 +4,9 @@
 #
 #   ./install.sh                  list everything: type, links, status
 #   ./install.sh NAME [NAME...]   install them plus everything they `requires:`
+#   ./install.sh --all            install every skill and agent
 #   ./install.sh --remove NAME... remove links this script made (never real files)
-#   ./install.sh --antigravity [NAME... | --remove NAME...]   same, for Antigravity
+#   ./install.sh --antigravity [NAME... | --all | --remove NAME...]   same, for Antigravity
 #
 # Links are declared in each file's frontmatter, one line each, comma separated:
 #   requires:   installed together with it (resolved recursively)
@@ -226,6 +227,7 @@ case "${1:-}" in
   "")        list;;
   -h|--help) sed -n '2,/^# Existing files/p' "$0" | sed 's/^# \{0,1\}//';;
   --remove)  shift; [ $# -gt 0 ] || { echo "usage: ./install.sh --remove NAME..." >&2; exit 2; }; remove "$@";;
+  --all)     [ $# -eq 1 ] || { echo "usage: $CMD --all" >&2; exit 2; }; install $(all_names);;
   -*)        echo "unknown option: $1 (try --help)" >&2; exit 2;;
   *)         install "$@";;
 esac

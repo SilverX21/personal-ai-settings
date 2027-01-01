@@ -93,6 +93,8 @@ The table above is a snapshot. The live catalog is the output of `./install.sh`.
    ./install.sh dotnet-master infra-e2e-tester
    ```
 
+   To install every skill and agent instead: `./install.sh --all`.
+
    Expected: `plan (target: ...)`, one row per item with the reason (`you asked` or
    `required by <name>`), then `linked N new item(s).`
 
@@ -171,6 +173,7 @@ Put `--antigravity` first and the same commands work on `~/.gemini/config`
 ```sh
 ./install.sh --antigravity                  # list
 ./install.sh --antigravity steps Explore    # install
+./install.sh --antigravity --all            # install everything
 ./install.sh --antigravity --remove steps   # remove
 ```
 
