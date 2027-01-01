@@ -469,10 +469,11 @@ rules() { awk -F'"' '/- action:/{a=$2} /resource:/{r=$2} /effect:/{sub(/.*effect
 ENV='read:*.env:ask read:*.env.*:ask read:*.env.example:allow'
 t "every tool maps to its action" '[ "$(rules full)" = "*:*:deny read:*:allow grep:*:allow glob:*:allow edit:*:ask shell:*:ask webfetch:*:ask websearch:*:allow subagent:*:allow skill:*:allow $ENV external_directory:*:ask external_directory:/sk/*:allow " ]'
 t "changes and fetches never auto-run" '! grep -hA2 -E "action: \"(shell|edit|webfetch)\"" "$O"/out/*.md | grep -q "effect: allow"'
-t "no tools: only the deny rules" '[ "$(rules ro)" = "edit:*:deny shell:*:deny " ]'
+ASK='edit:*:ask shell:*:ask webfetch:*:ask'
+t "no tools: asks, then deny rules" '[ "$(rules ro)" = "$ASK edit:*:deny shell:*:deny " ]'
 t "deny comes after allow"        '[ "$(rules both)" = "*:*:deny read:*:allow shell:*:ask $ENV external_directory:*:ask external_directory:/sk/*:allow shell:*:deny " ]'
 t "agent skills are allowed"      'rules sk | grep -qF "skill:dotnet-master:allow" && grep -qF "load these skills with the skill tool: \`dotnet-master\`" "$O/out/sk.md"'
-t "no model, no rules for free"   '! grep -q "^model:" "$O/out/full.md" && [ -z "$(rules free)" ] && grep -qx "mode: subagent" "$O/out/free.md"'
+t "no model, only asks for free"  '! grep -q "^model:" "$O/out/full.md" && [ "$(rules free)" = "$ASK " ] && grep -qx "mode: subagent" "$O/out/free.md"'
 for bad in 'disallowedTools: Bash(rm *)' 'disallowedTools : Write' '"disallowedTools": Write' "'tools': Read"; do
   mkdir -p "$O/deny"; printf -- '---\nname: pat\ndescription: d\n%s\n---\nbody\n' "$bad" > "$O/deny/pat.md"
   t "refuses: $bad" '! python3 -I "$REPO/tools/opencode-agent.py" "$O/deny" "$O/deny-out" 2>/dev/null && ! [ -e "$O/deny-out" ]'

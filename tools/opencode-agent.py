@@ -59,6 +59,8 @@ def rules_for(name, keys, skill_dirs):
         if allowed:  # skills live outside the project; anything else out there asks
             rules.append(("external_directory", "*", "ask"))
             rules += [("external_directory", f"{d}/*", "allow") for d in skill_dirs]
+    else:  # no `tools:` inherits everything, so set the same prompts
+        rules += [(action, "*", "ask") for action in sorted(ASK_ACTIONS)]
 
     denied = claude.items(keys["disallowedTools"]) if "disallowedTools" in keys else []
     unknown = [s for s in denied if s not in ACTION_MAP and s not in UNMAPPED]
