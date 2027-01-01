@@ -15,7 +15,7 @@ core/             tool-agnostic rules for working with AI (communication, engine
 tools/            validators, health checker (check_ai_config.py), multi-tool instruction sync (sync_ai_config.py), tests
 tests/            isolated unittest suites (never touch live $HOME)
 upstream.md       third-party skills I use (not stored here)
-install.sh        link chosen skills/agents into ~/.claude (--antigravity: ~/.gemini/config)
+install.sh        link chosen skills/agents into ~/.claude (--antigravity: ~/.gemini/config, --opencode: ~/.config/opencode)
 AGENTS.md         short version of the best practices, for any tool
 ```
 
@@ -179,6 +179,21 @@ Put `--antigravity` first and the same commands work on `~/.gemini/config`
 
 Agents are converted to `.build/antigravity/`; re-run after editing one. See
 [`adapters/antigravity/`](adapters/antigravity/README.md) for the limits.
+
+### OpenCode
+
+`--opencode` works the same way on `~/.config/opencode` (override with
+`OPENCODE_CONFIG_DIR`):
+
+```sh
+./install.sh --opencode                  # list
+./install.sh --opencode steps Explore    # install
+./install.sh --opencode --all            # install everything
+./install.sh --opencode --remove steps   # remove
+```
+
+Agents are converted to `.build/opencode/`; re-run after editing one. See
+[`adapters/opencode/`](adapters/opencode/README.md) for the limits.
 
 ## Links between skills and agents
 

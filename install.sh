@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Link skills and agents from this repo into ~/.claude (or $CLAUDE_CONFIG_DIR),
-# or with --antigravity into ~/.gemini/config (or $ANTIGRAVITY_CONFIG_DIR).
+# with --antigravity into ~/.gemini/config (or $ANTIGRAVITY_CONFIG_DIR),
+# or with --opencode into ~/.config/opencode (or $OPENCODE_CONFIG_DIR).
 #
 #   ./install.sh                  list everything: type, links, status
 #   ./install.sh NAME [NAME...]   install them plus everything they `requires:`
 #   ./install.sh --all            install every skill and agent
 #   ./install.sh --remove NAME... remove links this script made (never real files)
 #   ./install.sh --antigravity [NAME... | --all | --remove NAME...]   same, for Antigravity
+#   ./install.sh --opencode    [NAME... | --all | --remove NAME...]   same, for OpenCode
 #
 # Links are declared in each file's frontmatter, one line each, comma separated:
 #   requires:   installed together with it (resolved recursively)
@@ -20,17 +22,18 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOL=claude
-if [ "${1:-}" = --antigravity ]; then TOOL=antigravity; shift; fi
-if [ "$TOOL" = antigravity ]; then
-  DEST="${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}"; CMD="./install.sh --antigravity"
-else
-  DEST="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; CMD="./install.sh"
-fi
+case "${1:-}" in --antigravity|--opencode) TOOL="${1#--}"; shift;; esac
+case "$TOOL" in
+  antigravity) DEST="${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}"; CMD="./install.sh --antigravity";;
+  opencode)    DEST="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"; CMD="./install.sh --opencode";;
+  *)           DEST="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; CMD="./install.sh";;
+esac
 
 # --- repo layout -----------------------------------------------------------------
 # skills/<name>/  ->  $DEST/skills/<name>
 # agents/<name>.md -> $DEST/agents/<name>.md
 # Antigravity: same for skills; agents/<name>.md -> $DEST/agents/<name>/ (holds agent.md)
+# OpenCode: same paths as Claude Code, linked to the converted copy in .build/opencode
 src_of() {
   if [ -d "$REPO/skills/$1" ]; then echo "$REPO/skills/$1"
   elif [ -f "$REPO/agents/$1.md" ]; then echo "$REPO/agents/$1.md"
@@ -39,12 +42,14 @@ src_of() {
 # Agents that need conversion get a generated copy in .build/agents; the others link to the source.
 # python3 is optional: without it, or if conversion fails, agents link to their sources
 # (Claude Code then ignores Copilot-style model/tools) and install still works.
-BUILD_FAILED=""   # Antigravity only: install() refuses agents, everything else still works
+BUILD_FAILED=""   # Antigravity and OpenCode: install() refuses agents, everything else still works
 build_agents() {
-  if [ "$TOOL" = antigravity ]; then
-    # No fallback to the sources: Antigravity cannot load an unconverted agent.
-    python3 -I "$REPO/tools/antigravity-agent.py" "$REPO/agents" "$REPO/.build/antigravity" ||
-      { BUILD_FAILED=1; echo "warning: agent conversion for Antigravity failed, see the message above" >&2; }
+  if [ "$TOOL" != claude ]; then
+    local skill_dirs=()
+    [ "$TOOL" != opencode ] || skill_dirs=("$DEST/skills" "$REPO/skills")
+    # No fallback to the sources: they cannot load an unconverted agent.
+    python3 -I "$REPO/tools/$TOOL-agent.py" "$REPO/agents" "$REPO/.build/$TOOL" ${skill_dirs[@]+"${skill_dirs[@]}"} ||
+      { BUILD_FAILED=1; echo "warning: agent conversion for $TOOL failed, see the message above; installed agents keep their previous tools and permissions" >&2; }
   elif ! command -v python3 >/dev/null 2>&1; then
     rm -rf "$REPO/.build/agents"
     echo "warning: python3 not found, agents are linked unconverted (model/tools ignored by Claude Code)" >&2
@@ -55,6 +60,7 @@ build_agents() {
 }
 target_of() { # <name> <src>: what the installed link should point to
   if [ "$(kind_of "$2")" = agent ] && [ "$TOOL" = antigravity ]; then echo "$REPO/.build/antigravity/$1"
+  elif [ "$(kind_of "$2")" = agent ] && [ "$TOOL" = opencode ]; then echo "$REPO/.build/opencode/$1.md"
   elif [ "$(kind_of "$2")" = agent ] && [ -f "$REPO/.build/agents/$1.md" ]; then echo "$REPO/.build/agents/$1.md"
   else echo "$2"; fi
 }
@@ -86,8 +92,8 @@ check_unique() {
 }
 
 # What a real (non-link) entry at the destination is compared with. Antigravity agents are
-# folders, so only the converted folder can match.
-ref_of() { if [ "$TOOL" = antigravity ]; then target_of "$1" "$2"; else echo "$2"; fi; }
+# folders, and OpenCode needs the converted file, so only the converted copy can match.
+ref_of() { if [ "$TOOL" != claude ]; then target_of "$1" "$2"; else echo "$2"; fi; }
 
 # --- status of one item in $DEST -----------------------------------------------
 status_of() { # <name>  -> not-installed | linked | old-link | other-link | copy-same | copy-differs

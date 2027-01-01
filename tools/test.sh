@@ -36,7 +36,7 @@ section() { printf '%s\n' "$1"; }
 
 # Section filter: ./tools/test.sh [section...]. No arguments runs everything.
 SQ="'"
-SECTIONS="guard.sh protect-files claude-agent.py antigravity install.sh validate_skill.py check-ai-config sync-ai-config test-affected findings ado-remote patch-benai-mods concepts runner"
+SECTIONS="guard.sh protect-files claude-agent.py antigravity opencode install.sh validate_skill.py check-ai-config sync-ai-config test-affected findings ado-remote patch-benai-mods concepts runner"
 for a in "$@"; do
   case " $SECTIONS " in *" $a "*) ;; *) echo "error: unknown section '$a' (known: $SECTIONS)" >&2; exit 2 ;; esac
 done
@@ -453,6 +453,50 @@ for s in ado-deliver fix-finding principle-docs review-gate test-affected; do
     t "$s: $p resolves through the link"  '[ -f "$G/cfg/skills/$s$p" ]'
   done
 done
+fi
+
+# --- opencode ----------------------------------------------------------------------------
+if begin "opencode"; then
+O="$W/oc"; mkdir -p "$O/in"
+agent() { printf -- '---\nname: %s\ndescription: d\n%b\n---\nbody\n' "$1" "$2" > "$O/in/$1.md"; }
+agent full 'model: haiku\ntools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, WebSearch, Agent, Skill'
+agent ro 'disallowedTools: Write, NotebookEdit, Bash # read-only'
+agent both 'tools: Read, Bash\ndisallowedTools: Bash'
+agent sk 'tools: Read\nskills:\n  - dotnet-master'
+agent free ''
+python3 -I "$REPO/tools/opencode-agent.py" "$O/in" "$O/out" /sk 2>"$O/err"
+rules() { awk -F'"' '/- action:/{a=$2} /resource:/{r=$2} /effect:/{sub(/.*effect: /,""); printf "%s:%s:%s ", a, r, $0}' "$O/out/$1.md"; }
+ENV='read:*.env:ask read:*.env.*:ask read:*.env.example:allow'
+t "every tool maps to its action" '[ "$(rules full)" = "*:*:deny read:*:allow grep:*:allow glob:*:allow edit:*:allow shell:*:allow webfetch:*:allow websearch:*:allow subagent:*:allow skill:*:allow $ENV external_directory:*:ask external_directory:/sk/*:allow edit:/sk/*:ask " ]'
+t "editing a skill folder asks"   'rules full | grep -qF "edit:/sk/*:ask" && ! rules sk | grep -q "edit:"'
+t "no tools: only the deny rules" '[ "$(rules ro)" = "edit:*:deny shell:*:deny " ]'
+t "deny comes after allow"        '[ "$(rules both)" = "*:*:deny read:*:allow shell:*:allow $ENV external_directory:*:ask external_directory:/sk/*:allow shell:*:deny " ]'
+t "agent skills are allowed"      'rules sk | grep -qF "skill:dotnet-master:allow" && grep -qF "load these skills with the skill tool: \`dotnet-master\`" "$O/out/sk.md"'
+t "no model, no rules for free"   '! grep -q "^model:" "$O/out/full.md" && [ -z "$(rules free)" ] && grep -qx "mode: subagent" "$O/out/free.md"'
+for bad in 'disallowedTools: Bash(rm *)' 'disallowedTools : Write' '"disallowedTools": Write' "'tools': Read"; do
+  mkdir -p "$O/deny"; printf -- '---\nname: pat\ndescription: d\n%s\n---\nbody\n' "$bad" > "$O/deny/pat.md"
+  t "refuses: $bad" '! python3 -I "$REPO/tools/opencode-agent.py" "$O/deny" "$O/deny-out" 2>/dev/null && ! [ -e "$O/deny-out" ]'
+done
+
+mkdir -p "$O/real/skills"; ln -s "$O/real" "$O/via"; REAL="$(cd "$O/real" && pwd -P)"
+(cd "$O" && python3 -I "$REPO/tools/opencode-agent.py" in out-rel via/skills/ 2>/dev/null)
+t "skill folder path is normalised" 'grep -qF "\"$REAL/skills/*\"" "$O/out-rel/full.md"'
+
+rsync -a --exclude .git --exclude .build "$REPO/" "$O/repo/"
+oc() { OPENCODE_CONFIG_DIR="$O/cfg" CLAUDE_CONFIG_DIR="$O/claude" "$O/repo/install.sh" --opencode "$@" 2>/dev/null; }
+oc steps Explore >/dev/null
+t "skill folders are allowed"     'grep -qF "\"$(cd "$O" && pwd -P)/cfg/skills/*\"" "$O/repo/.build/opencode/Explore.md"'
+t "skill and agent linked"        '[ -f "$O/cfg/skills/steps/SKILL.md" ] && [ "$(readlink "$O/cfg/agents/Explore.md")" = "$O/repo/.build/opencode/Explore.md" ]'
+t "list shows both linked"        '[ "$(oc | grep -Ec "^(steps|Explore) .* linked$")" = 2 ]'
+t "Claude folder untouched"       '! [ -e "$O/claude" ]'
+oc --remove steps Explore >/dev/null
+t "--remove removes both"         '! [ -L "$O/cfg/skills/steps" ] && ! [ -L "$O/cfg/agents/Explore.md" ]'
+oc --all >/dev/null
+t "--all links everything"        '[ -n "$(oc)" ] && ! oc | grep -q " not-installed$"'
+rm -rf "$O/cfg"
+printf -- '---\nname: zz-bad\ndescription: d\ndisallowedTools: Nope\n---\nbody\n' > "$O/repo/agents/zz-bad.md"
+t "bad agent blocks agent installs only" '! oc Explore >/dev/null && ! [ -e "$O/cfg/agents/Explore.md" ] && oc verify >/dev/null && [ -L "$O/cfg/skills/verify" ]'
+t "warns that old permissions stay"       'OPENCODE_CONFIG_DIR="$O/cfg" "$O/repo/install.sh" --opencode 2>&1 >/dev/null | grep -q "installed agents keep their previous tools and permissions"'
 fi
 
 # --- install.sh ---------------------------------------------------------------------------
